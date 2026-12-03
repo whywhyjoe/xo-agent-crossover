@@ -1,0 +1,2515 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xo viewer</title>
+<meta name="xo-fix-token" content="__XO_FIX_TOKEN__">
+<meta name="xo-crew-token" content="__XO_CREW_TOKEN__">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233D6D9E'/><text x='50' y='70' text-anchor='middle' font-family='Consolas,Menlo,monospace' font-weight='700' font-size='58' fill='white'>xo</text></svg>">
+<script>
+  // Saved theme, applied before the stylesheet paints so a reload does not
+  // flash the browser's default first. No saved value = follow the browser.
+  try {
+    const t = localStorage.getItem("xo-theme");
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+</script>
+<style>
+  /* Tokens transcribed from the design canvas spec sheet (xo Viewer Redesign). */
+  :root {
+    --bg: #F7F8FA; --surface: #FFFFFF; --surface2: #F2F4F7;
+    --line: #DCE1E8; --line-soft: #ECEFF3;
+    --fg: #1E242C; --body: #333B45; --muted: #5E6875; --faint: #8B94A1;
+    --accent: #3D6D9E; --accent-hover: #2C5580;
+    --running: #1A7F37; --warn: #8A5A00; --bad: #B04A4A;
+    --prompt-edge: #4A6B96; --response-edge: #4E7D5B;
+    --add: #2A7A44; --del: #B04A4A;
+    --add-bg: #E4F3E9; --del-bg: #F8E9E9;
+    --bar: #4A6B96; --bar-soft: #C3CDD9;
+    --running-tint: #EDF7F0; --running-border: #8FC9A2;
+    --ramp1: #DCE1E8; --ramp2: #B8C2CE; --ramp3: #8FA0B2;
+    --card-shadow: 0 1px 2px rgba(30, 36, 44, 0.04);
+    --v-openai: #2A8A70; --v-anthropic: #C06B4A; --v-google: #4A7DD0;
+    --v-deepseek: #5B79D8; --v-none: #8B94A1;
+    --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono: 'Cascadia Code', Consolas, monospace;
+    --chrome: #FFFFFF; --chrome-line: #E1E4E9; --tab-room: #F7F8FA; --ok: #2F8A55;
+  }
+  /* Dark tokens twice on purpose: once under the system preference
+     (guarded so a forced-light toggle wins), once under the forced-dark
+     toggle. The toggle is diagnostic and unsaved — no attribute means
+     "follow the browser". */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101113; --surface: #16171A; --surface2: #1C1E22;
+      --line: #2A2D34; --line-soft: #212429;
+      --fg: #E5E7EB; --body: #D2D5DB; --muted: #A0A6B1; --faint: #6A707C;
+      --accent: #6F9FE0; --accent-hover: #88B1E8;
+      --running: #6FB98C; --warn: #D9AB62; --bad: #E0736B;
+      --prompt-edge: #6F8FBF; --response-edge: #6FA585;
+      --add: #7CB08A; --del: #D9877F;
+      --add-bg: #15241B; --del-bg: #2A1918;
+      --bar: #5A6B85; --bar-soft: #30343C;
+      --running-tint: #15211A; --running-border: #2C4637;
+      --ramp1: #25282E; --ramp2: #3A3F49; --ramp3: #545B67;
+      --card-shadow: none;
+      --v-openai: #78B5A3; --v-anthropic: #C9A26E; --v-google: #8FA3CF;
+      --v-deepseek: #8FA3CF; --v-none: #868C98;
+      --chrome: #1C1E22; --chrome-line: #25282E; --tab-room: #16171A; --ok: #6FB98C;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101113; --surface: #16171A; --surface2: #1C1E22;
+    --line: #2A2D34; --line-soft: #212429;
+    --fg: #E5E7EB; --body: #D2D5DB; --muted: #A0A6B1; --faint: #6A707C;
+    --accent: #6F9FE0; --accent-hover: #88B1E8;
+    --running: #6FB98C; --warn: #D9AB62; --bad: #E0736B;
+    --prompt-edge: #6F8FBF; --response-edge: #6FA585;
+    --add: #7CB08A; --del: #D9877F;
+    --add-bg: #15241B; --del-bg: #2A1918;
+    --bar: #5A6B85; --bar-soft: #30343C;
+    --running-tint: #15211A; --running-border: #2C4637;
+    --ramp1: #25282E; --ramp2: #3A3F49; --ramp3: #545B67;
+    --card-shadow: none;
+    --v-openai: #78B5A3; --v-anthropic: #C9A26E; --v-google: #8FA3CF;
+    --v-deepseek: #8FA3CF; --v-none: #868C98;
+    --chrome: #1C1E22; --chrome-line: #25282E; --tab-room: #16171A; --ok: #6FB98C;
+  }
+  * { box-sizing: border-box; }
+  /* Scrollbars match the room page: thin graphite thumb, no track. The
+     color-scheme lines keep any browser-drawn parts on the active theme. */
+  :root { color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; } }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  html { scrollbar-color: var(--ramp2) transparent; }
+  * { scrollbar-width: thin; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 13px/1.5 var(--sans);
+  }
+  header {
+    display: flex; align-items: stretch; gap: 0; height: 40px;
+    padding: 0 12px 0 0; border-bottom: 1px solid var(--chrome-line);
+    position: sticky; top: 0; background: var(--chrome); z-index: 10;
+  }
+  header > * { align-self: center; }
+  #back {
+    border: 1px solid transparent; background: transparent; color: var(--muted);
+    border-radius: 4px; width: 26px; height: 26px; margin-left: 8px; cursor: pointer; font-size: 13px;
+  }
+  #back:hover { border-color: var(--line); background: var(--surface2); color: var(--fg); }
+  .brand { display: flex; align-items: center; gap: 8px; font-family: var(--mono); align-self: stretch;
+    padding: 0 14px 0 12px; border-right: 1px solid var(--chrome-line); }
+  .brand b { font-weight: 700; font-size: 14px; color: var(--fg); }
+  .brand > span:last-child { font-size: 12px; color: var(--faint); }
+  .mark { display: grid; grid-template-columns: repeat(3, 4px); gap: 1px; padding: 3px; border-radius: 4px; background: var(--surface2); }
+  .mark i { width: 4px; height: 4px; background: var(--line); }
+  .mark i.on { background: var(--muted); }
+  #themer {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    cursor: pointer; color: var(--fg);
+  }
+  #themer .bulb { display: none; }
+  #themer:hover .mark { display: none; }
+  #themer:hover .bulb { display: inline; color: var(--accent); width: 16px; }
+  #crumbs { font-size: 13px; display: flex; align-items: baseline; gap: 8px; }
+  #crumbs a { color: var(--muted); text-decoration: none; }
+  #crumbs a:hover { color: var(--accent); }
+  #crumbs .sep { color: var(--faint); }
+  #crumbs .here { color: var(--fg); font-weight: 500; }
+  #crumbs .id { font-family: var(--mono); font-size: 12px; }
+  #tick { margin-left: auto; color: var(--faint); font-size: 11px; font-family: var(--mono); }
+  @media (max-width: 720px) { #beat { margin-left: auto; } }
+  main { max-width: 1440px; margin: 0 auto; padding: 24px 24px 60px; }
+  .narrow { max-width: 1040px; margin: 0 auto; }
+  .pagehead { display: flex; align-items: baseline; gap: 14px; margin: 4px 0 18px; flex-wrap: wrap; }
+  .pagehead h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  .pagehead .mono-h1 { font-family: var(--mono); }
+  .statline { font-size: 12px; color: var(--muted); }
+  .statline .tok { font-family: var(--mono); color: var(--faint); }
+  .tablecard {
+    border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+    box-shadow: var(--card-shadow);
+    /* clip, not hidden: overflow:hidden would make this card the sticky
+       containing block and pin the th row 52px down INSIDE it. clip trims
+       the rounded corners without creating a scroll container, so the
+       header sticks to the viewport as intended. */
+    overflow: clip;
+  }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  th:first-child, td:first-child { padding-left: 20px; }
+  th:last-child, td:last-child { padding-right: 20px; }
+  th {
+    color: var(--faint); font-weight: 600; font-size: 11px; cursor: pointer;
+    user-select: none; white-space: nowrap; position: sticky; top: 40px;
+    background: var(--surface); border-bottom: 1px solid var(--line); z-index: 5;
+  }
+  th:hover { color: var(--accent); }
+  th .arrow { font-size: 9px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--surface2); }
+  tr.click:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  tr:last-child td { border-bottom: none; }
+  tr.running td { background: var(--running-tint); }
+  tr.running td:first-child { box-shadow: inset 3px 0 var(--running); }
+  tr.subrow td {
+    background: var(--running-tint); box-shadow: inset 3px 0 var(--running);
+    padding: 0 20px 9px 88px; border-bottom: 1px solid var(--line-soft);
+    font-family: var(--mono); font-size: 11px; color: var(--faint);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 0;
+  }
+  /* The recorded `error` reason rides a subrow too, tinted by the same
+     mapping as .s-*: failed/orphaned red, timeout amber. It reads as a
+     note on the row above, not a second row: sans, quiet, one line. */
+  tr.subrow.err td, tr.subrow.warn td { font-family: var(--sans); font-size: 12px; }
+  tr.subrow.err td { background: color-mix(in srgb, var(--bad) 4%, transparent); box-shadow: inset 3px 0 var(--bad); color: color-mix(in srgb, var(--bad) 85%, var(--fg)); }
+  tr.subrow.warn td { background: color-mix(in srgb, var(--warn) 4%, transparent); box-shadow: inset 3px 0 var(--warn); color: var(--warn); }
+  tr.subrow .elabel { font: 600 10px var(--sans); letter-spacing: .08em; text-transform: uppercase; margin-right: 8px; opacity: .8; }
+  tr.erow td { border-bottom-color: transparent; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-hover); text-decoration: underline; }
+  .mono { font-family: var(--mono); }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    margin-right: 6px; vertical-align: 1px; flex-shrink: 0;
+  }
+  .s-done, .s-label { color: var(--muted); }
+  .s-failed, .s-orphaned { color: var(--bad); }
+  .s-timeout, .s-stale { color: var(--warn); }
+  .s-pending { color: var(--running); font-weight: 500; }
+  .kindmark {
+    font: 11px var(--mono); color: var(--muted);
+    border: 1px solid var(--line-soft); border-radius: 4px;
+    padding: 0 5px; flex-shrink: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pulse { animation: pulse 2.4s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: 0.55; } }
+  }
+  .tokbar {
+    display: inline-block; width: 56px; height: 3px; background: var(--surface2);
+    border-radius: 2px; overflow: hidden; vertical-align: 2px; margin-right: 8px;
+  }
+  .tokbar i { display: block; height: 3px; background: var(--bar); }
+  .tokbar i.soft { background: var(--bar-soft); }
+  /* 14-day activity as an uptime-style heat strip: equal segments, color
+     carries intensity, height never varies. */
+  .heat { display: flex; gap: 2px; height: 6px; width: 100%; }
+  .heat i { flex: 1 1 0; border-radius: 1px; background: var(--surface2); }
+  .heatcell { display: block; width: 120px; }
+  .card {
+    border: 1px solid var(--line); border-radius: 10px; margin: 14px 0;
+    background: var(--surface); box-shadow: var(--card-shadow);
+  }
+  .card.focus { border-color: var(--accent); }
+  .card.running-card { border-color: var(--running-border); }
+  .card-head { padding: 13px 20px 11px; border-bottom: 1px solid var(--line-soft); }
+  .card-head-main { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .card-head .who { font-weight: 600; font-size: 15px; }
+  .card-meta {
+    display: flex; column-gap: 12px; row-gap: 2px; align-items: baseline;
+    flex-wrap: wrap; color: var(--faint); font-size: 12px; margin-top: 3px;
+    font-family: var(--mono); line-height: 1.35;
+  }
+  .card-body { padding: 12px 20px 16px; }
+  .section { border: 1px solid var(--line); border-radius: 8px; margin: 12px 0; }
+  .section:first-child { margin-top: 0; }
+  .section > summary {
+    padding: 8px 14px; cursor: pointer; font-weight: 600; font-size: 12px;
+    list-style: none; display: flex; align-items: baseline;
+    flex-wrap: wrap; gap: 3px 10px;
+    position: sticky; top: 52px; z-index: 4; background: var(--surface);
+    border-radius: 8px;
+  }
+  .section > summary:hover { background: var(--surface2); }
+  .section > summary::before { content: "▸"; font-size: 10px; color: var(--faint); align-self: center; }
+  .section[open] > summary::before { content: "▾"; }
+  .section[open] > summary { border-bottom: 1px solid var(--line-soft); border-radius: 8px 8px 0 0; }
+  .section > summary .note { font-weight: 400; color: var(--faint); font-size: 11px; font-family: var(--mono); }
+  .section > summary .byline { font-weight: 400; font-size: 12px; color: var(--muted); display: inline-flex; align-items: baseline; }
+  .section > summary .preview {
+    font-weight: 500; font-size: 13px; color: var(--fg);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical; white-space: normal; line-height: 1.45;
+    flex: 1 1 100%; min-width: 0; /* own full-width row below the label */
+  }
+  .section[open] > summary .preview { display: none; }
+  .sec-prompt { border-left: 3px solid var(--prompt-edge); }
+  .sec-prompt > summary { color: var(--prompt-edge); }
+  .sec-response { border-left: 3px solid var(--response-edge); }
+  .sec-response > summary { color: var(--response-edge); }
+  .sec-diff { border-left: 3px solid var(--line); }
+  .sec-diff > summary { color: var(--muted); }
+  .sec-events { border-left: 3px solid var(--running); }
+  .sec-events > summary { color: var(--running); }
+  .sec-body { padding: 2px 16px 12px; }
+  pre.codeblock, pre.diffview {
+    background: var(--bg); border: 1px solid var(--line-soft); border-radius: 6px;
+    padding: 10px 12px; overflow-x: auto; white-space: pre-wrap;
+    word-break: break-word; font: 12px/1.55 var(--mono);
+  }
+  /* Live events: sans body with a spaced block per event, mono only for the
+     [type] tag and command lines. Tag color keys off the adapter's leading
+     [type] convention -- codex: agent_message / command_execution /
+     reasoning; claude: assistant / tool_use / tool_result / thinking /
+     thinking_tokens; a `!` inside the tag ([tool_result!]) means an error;
+     a leading `    | ` means a subagent's event, shown indented. Unknown
+     types fall through to the muted default. A claude [thinking] line is a
+     model-written summary -- substance, styled like codex's agent_message;
+     [thinking_tokens] is the live counter pulse, styled as decoration
+     (the adapter keeps the two tags apart so this never sniffs text).
+     Repeated lines collapse into one .ev-group row with a dot per
+     repetition; each thinking block is one .ev-thinking_tokens row that
+     grows in place (see collapseEvents). */
+  .events {
+    background: var(--bg); border: 1px solid var(--line-soft); border-radius: 6px;
+    padding: 10px 12px; max-height: min(64vh, 620px); overflow-y: auto;
+    font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  }
+  .events .evline { white-space: pre-wrap; word-break: break-word; }
+  .events .evline + .evline { margin-top: 7px; }
+  .events .ev-tag { font-family: var(--mono); font-size: 10.5px; opacity: .85; margin-right: 2px; }
+  .events .ev-agent_message > .ev-tag { color: var(--accent); }
+  .events .ev-command_execution > .ev-tag { color: var(--running); }
+  .events .ev-error > .ev-tag { color: var(--bad); }
+  .events .ev-reasoning > .ev-tag,
+  .events .ev-item-started > .ev-tag,
+  .events .ev-item-updated > .ev-tag { color: var(--faint); }
+  .events .ev-agent_message { color: var(--fg); }
+  .events .ev-reasoning { color: var(--faint); }
+  .events .ev-error { color: var(--bad); }
+  .events .ev-command_execution { font-family: var(--mono); font-size: 11px; }
+  .events .ev-assistant > .ev-tag { color: var(--accent); }
+  .events .ev-assistant { color: var(--fg); }
+  .events .ev-tool_use > .ev-tag { color: var(--running); }
+  .events .ev-tool_use { font-family: var(--mono); font-size: 11px; }
+  .events .ev-tool_result > .ev-tag { color: var(--faint); }
+  .events .ev-tool_result { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .events .ev-thinking > .ev-tag { color: var(--accent); }
+  .events .ev-thinking { color: var(--fg); }
+  .events .ev-thinking_tokens > .ev-tag { color: var(--faint); }
+  .events .ev-thinking_tokens { color: var(--faint); font-style: italic; }
+  .events .ev-group { padding-left: 8px; border-left: 2px dotted var(--line-soft); }
+  .events .ev-group .evline + .evline { margin-top: 2px; }
+  .events .ev-dots { color: var(--faint); letter-spacing: 1px; }
+  .events .ev-bang > .ev-tag, .events .ev-bang { color: var(--bad); }
+  .events .ev-sub { padding-left: 14px; border-left: 2px solid var(--line-soft); }
+  .events .ev-plain { color: var(--faint); }
+  .d-add { background: var(--add-bg); color: var(--add); display: inline-block; width: 100%; }
+  .d-del { background: var(--del-bg); color: var(--del); display: inline-block; width: 100%; }
+  .d-hunk { color: var(--accent); font-weight: 600; }
+  .d-meta { color: var(--faint); }
+  .md { line-height: 1.65; color: var(--body); font-size: 13px; }
+  .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 {
+    margin: 14px 0 6px; line-height: 1.3; color: var(--fg);
+    padding-bottom: 4px; border-bottom: 1px solid var(--line-soft);
+  }
+  .md h1 { font-size: 16px; } .md h2 { font-size: 15px; }
+  .md h3 { font-size: 14px; } .md h4, .md h5, .md h6 { font-size: 13px; }
+  .md p { margin: 8px 0; }
+  .md strong { color: var(--fg); }
+  .md code {
+    background: var(--surface2); border: 1px solid var(--line-soft); border-radius: 4px;
+    padding: 0 4px; font: 12px var(--mono);
+  }
+  .md pre.codeblock { margin: 8px 0; }
+  .md pre.codeblock code { background: none; border: none; padding: 0; }
+  .md blockquote {
+    margin: 8px 0; padding: 2px 12px; color: var(--muted);
+    border-left: 3px solid var(--line);
+  }
+  .md ul, .md ol { margin: 6px 0; padding-left: 26px; }
+  .md li { margin: 3px 0; }
+  .md table { width: auto; margin: 8px 0; }
+  .md th { position: static; cursor: default; }
+  .md hr { border: none; border-top: 1px solid var(--line-soft); margin: 14px 0; }
+  .thread-line { width: 2px; height: 18px; background: var(--line); margin-left: 40px; }
+  /* ---- sidebar feed: the narrow-window rendering of the turn/project
+     lists. A monitoring feed, not a squeezed table: newest first, one
+     compact card per turn with one-line prompt/response previews. */
+  .feed { display: flex; flex-direction: column; gap: 8px; }
+  .fcard {
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+    box-shadow: var(--card-shadow); padding: 8px 12px; cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .fcard:hover { border-color: var(--accent); }
+  .fcard:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .fcard.running { border-color: var(--running); background: var(--running-tint); }
+  .fcard.expanded { padding: 11px 14px; gap: 7px; }
+  .fcard.expanded .fline .txt {
+    white-space: normal; display: -webkit-box; -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical; line-height: 1.45;
+  }
+  .fcard.expanded .fmeta {
+    display: flex; column-gap: 10px; row-gap: 2px; align-items: baseline;
+    flex-wrap: wrap; color: var(--faint); font-size: 11px;
+    font-family: var(--mono); line-height: 1.35;
+  }
+  .feedgroup {
+    font-size: 11px; font-weight: 600; color: var(--faint);
+    margin: 8px 2px 0; letter-spacing: 0.02em;
+  }
+  .feedgroup:first-child { margin-top: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .running .heat i.today { animation: pulse 2.4s ease-in-out infinite; }
+  }
+  /* Poll heartbeat: a grey OUTLINE that pulses to a blue fill on each
+     successful refresh -- deliberately not a green "live" dot, this is
+     only the page's own polling. Hover swaps in a refresh icon; click
+     reloads. Dead (no poll for 6s) fills steady red. */
+  #beat {
+    display: inline-flex; align-items: center; cursor: pointer;
+    padding: 6px; margin: -6px; color: var(--faint);
+  }
+  #beat:hover { color: var(--accent); }
+  #beat .b {
+    width: 8px; height: 8px; border-radius: 50%; display: inline-block;
+    border: 1.5px solid var(--faint); background: transparent;
+    box-sizing: border-box;
+  }
+  #beat .r { display: none; }
+  #beat:hover .b { display: none; }
+  #beat:hover .r { display: inline; }
+  #beat.dead .b { background: var(--bad); border-color: var(--bad); }
+  @media (prefers-reduced-motion: no-preference) {
+    #beat.blip .b { animation: blipfill 0.7s ease-out 1; }
+    /* Grey at 0% AND 100% on purpose: a throttled/background tab freezes
+       animations at their start, and the frozen frame must be the idle
+       outline, not the blue fill. */
+    @keyframes blipfill {
+      0% { background: transparent; border-color: var(--faint); }
+      30% { background: var(--accent); border-color: var(--accent); }
+      100% { background: transparent; border-color: var(--faint); }
+    }
+  }
+  .fhead { display: flex; align-items: baseline; gap: 8px; font-size: 12px; min-width: 0; }
+  .fhead .fid { font-family: var(--mono); flex-shrink: 0; }
+  .fhead .who { font-weight: 600; color: var(--fg); }
+  .fhead .fkind {
+    color: var(--muted); overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; min-width: 0; flex: 1 1 auto;
+  }
+  .fhead .fage { color: var(--faint); flex-shrink: 0; }
+  .fline { display: flex; align-items: stretch; gap: 8px; min-width: 0; font-size: 12px; }
+  .fline .edge { width: 3px; border-radius: 2px; flex-shrink: 0; }
+  .fline .txt {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    min-width: 0; flex: 1; color: var(--body); align-self: baseline;
+  }
+  .fline.ev .txt { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .resetsort { font-size: 12px; }
+  .archivebtn {
+    border: none; background: none; color: var(--faint); cursor: pointer;
+    padding: 4px; margin: -4px 0; border-radius: 4px;
+    display: inline-flex; align-items: center; flex-shrink: 0;
+  }
+  .archivebtn:hover { color: var(--accent); background: var(--surface2); }
+  /* The fix link and the dismiss ✕ beside every error the page shows. */
+  .fixctl { display: inline-flex; align-items: baseline; gap: 6px; margin-left: 8px; font: 11px var(--sans); white-space: nowrap; }
+  .fixlink { color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
+  .fixlink:hover { background: var(--surface2); }
+  .dismissbtn { border: none; background: none; color: var(--faint); cursor: pointer; padding: 0 3px; font-size: 12px; line-height: 1; }
+  .dismissbtn:hover { color: var(--fg); }
+  .fixnote { color: var(--muted); font-style: italic; }
+  .problems .pline { display: flex; align-items: baseline; gap: 4px; word-break: break-word; }
+  @media (max-width: 720px) {
+    header { padding: 0 12px; gap: 10px; }
+    .brand span, #tick { display: none; }
+    main { padding: 12px 12px 40px; }
+    .pagehead { margin: 2px 0 12px; gap: 10px; }
+    .pagehead h1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    #crumbs { min-width: 0; overflow: hidden; }
+    #crumbs .here { display: inline-block; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+    .card-head { padding: 10px 12px 9px; }
+    .card-body { padding: 10px 12px 12px; }
+    .sec-body { padding: 2px 10px 10px; }
+    .thread-line { margin-left: 24px; }
+  }
+  .problems { color: var(--warn); font-size: 12px; margin-top: 12px; }
+  .turn-error { font: 12px var(--mono); margin: 10px 2px; word-break: break-word; }
+  .footnote { color: var(--faint); font-size: 12px; margin: 14px 2px 0; }
+  h2.replies { font-size: 13px; font-weight: 600; margin: 20px 0 8px; color: var(--muted); }
+  /* Top bar tabs: Ledger, Rooms, then one per open room. The active tab takes
+     the color of the surface it opens onto; no accent bar, no pill. */
+  #xo-nav { display:flex; align-items:stretch; align-self:stretch; min-width:0; overflow:hidden; flex:0 1 auto; }
+  #xo-nav .tab { display:inline-flex; align-items:center; gap:8px; padding:0 14px; border-right:1px solid var(--chrome-line);
+    color:var(--muted); text-decoration:none; white-space:nowrap; font:500 12.5px/1 var(--sans); min-width:0; position:relative; }
+  #xo-nav .tab:hover { background:var(--surface2); color:var(--fg); text-decoration:none; }
+  #xo-nav .tab.active { background:var(--bg); color:var(--fg); font-weight:600; margin-bottom:-1px; }
+  body.room-mode #xo-nav .tab.active { background:var(--tab-room); }
+  #xo-nav .tab .name { overflow:hidden; text-overflow:ellipsis; max-width:200px; }
+  #xo-nav .tab .x { display:inline-grid; place-items:center; width:16px; height:16px; margin-right:-6px; border:0; border-radius:3px;
+    background:none; color:var(--faint); cursor:pointer; font-size:13px; line-height:1; padding:0; }
+  #xo-nav .tab .x:hover { background:var(--line); color:var(--fg); }
+  .sdot { width:7px; height:7px; border-radius:50%; background:var(--line); flex:none; }
+  .sdot.ok { background:var(--ok); } .sdot.warn { background:var(--warn); } .sdot.bad { background:var(--bad); }
+  header .spacer { flex:1; }
+  #crumbs { margin-left:18px; font-size:12px; }
+  header #crumbs .here { color:var(--muted); font-weight:500; }
+  #tick { margin-left:16px; }
+  #beat { margin-left:14px; }
+  /* Rooms list: the Ledger's table card, one row per crew. */
+  .rooms-head { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin:4px 0 18px; }
+  .rooms-head h1 { font-size:20px; font-weight:600; margin:0; }
+  .rooms-head .create { margin-left:auto; display:flex; gap:6px; align-items:center; }
+  .rooms-head input { height:28px; width:220px; padding:0 10px; border:1px solid var(--line); border-radius:4px; background:var(--surface);
+    color:var(--fg); font:12.5px var(--sans); outline:none; }
+  .rooms-head input:focus { border-color:var(--accent); }
+  .rooms-head input::placeholder { color:var(--faint); }
+  .rooms-head .err { color:var(--bad); font-size:12px; flex-basis:100%; text-align:right; }
+  table.rooms td { vertical-align:middle; padding-top:11px; padding-bottom:11px; }
+  table.rooms tr.click:hover td { background:var(--surface2); }
+  .crewcell { display:flex; align-items:center; gap:10px; min-width:0; }
+  .crewcell .t { font-weight:600; font-size:13px; color:var(--fg); }
+  .crewcell .n { font:11px var(--mono); color:var(--faint); }
+  .lc { display:inline-block; font:600 10px/1 var(--sans); letter-spacing:.08em; text-transform:uppercase; padding:3px 7px; border-radius:3px;
+    color:var(--muted); background:var(--surface2); }
+  .lc.active { color:var(--running); }
+  .lc.paused { color:var(--warn); }
+  .svcnote { font-size:12px; color:var(--muted); }
+  .svcnote.warn { color:var(--warn); } .svcnote.bad { color:var(--bad); }
+  .wakes { display:flex; align-items:center; gap:8px; font:11.5px var(--mono); color:var(--muted); white-space:nowrap; }
+  .wakes .m { width:64px; height:4px; border-radius:2px; background:var(--surface2); overflow:hidden; }
+  .wakes .m i { display:block; height:100%; background:var(--bar); }
+  .wakes .m i.hot { background:var(--warn); }
+  td.ws { font:11.5px var(--mono); color:var(--faint); max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  td.acts { text-align:right; white-space:nowrap; }
+  td.acts .xbtn { height:24px; padding:0 9px; font-size:11.5px; margin-left:4px; }
+  @media (max-width:860px) { td.ws, th.ws { display:none; } }
+  .xbtn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:26px; padding:0 11px; border:1px solid var(--line);
+    border-radius:4px; background:transparent; color:var(--muted); font:500 12px/1 var(--sans); cursor:pointer; white-space:nowrap; }
+  .xbtn:hover { background:var(--surface2); color:var(--fg); }
+  .xbtn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .xbtn.primary:hover { background:var(--accent-hover); border-color:var(--accent-hover); }
+  .xbtn.danger:hover { color:var(--bad); border-color:var(--bad); }
+  .room-error { color:var(--bad); }
+  /* Rooms stay loaded in their own frames while you look elsewhere, so a
+     tab switch never reloads a chat or loses its scroll and drafts. */
+  #rooms-host { display:none; min-height:0; min-width:0; }
+  #rooms-host iframe { display:block; width:100%; height:100%; border:0; background:var(--bg); }
+  #rooms-host iframe:not(.shown) { display:none; }
+  body.room-mode { height:100dvh; display:grid; grid-template-rows:40px minmax(0,1fr); overflow:hidden; }
+  body.room-mode > main { display:none; }
+  body.room-mode #rooms-host { display:block; }
+  body.room-mode > header { position:relative; min-width:0; }
+  body.room-mode #back, body.room-mode #crumbs, body.room-mode #tick,
+  body.room-mode .brand > span:last-child { display:none; }
+  @media (max-width:700px) {
+    #xo-nav .tab.room:not(.active) { display:none; }
+    #xo-nav .tab { padding:0 10px; }
+  }
+
+  /* ---- turn view: a thread as a conversation between models ---- */
+  body.turn-mode { height:100dvh; display:grid; grid-template-rows:40px minmax(0,1fr); overflow:hidden; }
+  body.turn-mode > header { position:relative; }
+  body.turn-mode > main { max-width:none; margin:0; padding:0; height:100%; min-height:0; overflow:hidden; }
+  .tv { display:grid; grid-template-rows:40px minmax(0,1fr); height:100%; min-height:0; }
+  .tv-bar { display:flex; align-items:center; gap:12px; padding:0 12px 0 16px; background:var(--tab-room); border-bottom:1px solid var(--chrome-line); min-width:0; }
+  .tv-bar h1 { margin:0; font:600 15px var(--sans); color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .tv-stack { display:flex; flex:none; }
+  .tv-stack .av { width:24px; height:24px; font-size:10px; margin-left:-6px; box-shadow:0 0 0 2px var(--tab-room); }
+  .tv-stack .av:first-child { margin-left:0; }
+  .tv-stack .av .badge { display:none; }
+  .tv-chip { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:11px; border:1px solid var(--line);
+    color:var(--body); font:500 11.5px var(--sans); white-space:nowrap; flex:none; }
+  .tv-chip.mono { font:500 11px var(--mono); }
+  .tv-bar .right { margin-left:auto; display:flex; gap:4px; align-items:center; flex:none; }
+  .tv-btn { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 9px; border:1px solid transparent; border-radius:4px;
+    color:var(--muted); font:500 11.5px var(--sans); background:none; cursor:pointer; white-space:nowrap; }
+  .tv-btn:hover { background:var(--surface2); border-color:var(--line); color:var(--fg); }
+  .tv-btn svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  .tv-vsep { width:1px; height:18px; background:var(--line); margin:0 6px; }
+  .tv-panes { display:inline-flex; height:26px; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .tv-panes button { width:30px; display:grid; place-items:center; border:0; background:transparent; color:var(--muted); cursor:pointer; padding:0; }
+  .tv-panes button + button { border-left:1px solid var(--line); }
+  .tv-panes button[aria-pressed="true"] { background:var(--surface2); color:var(--fg); }
+  .tv-panes svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; }
+  .tv-main { display:grid; grid-template-columns:250px 1px minmax(0,1fr) 1px 320px; min-height:0; }
+  .tv-main > * { grid-row:1; }
+  .tv-left { grid-column:1; } .tv-split-l { grid-column:2; } .tv-feed { grid-column:3; } .tv-split-r { grid-column:4; } .tv-right { grid-column:5; }
+  .tv-main.no-left { grid-template-columns:0 0 minmax(0,1fr) 1px 320px; }
+  .tv-main.no-right { grid-template-columns:250px 1px minmax(0,1fr) 0 0; }
+  .tv-main.no-left.no-right { grid-template-columns:0 0 minmax(0,1fr) 0 0; }
+  .tv-main.no-left .tv-left, .tv-main.no-left .tv-split-l, .tv-main.no-right .tv-right, .tv-main.no-right .tv-split-r { display:none; }
+  .tv-split-l, .tv-split-r { background:var(--chrome-line); }
+  .tv-pane { background:var(--tab-room); display:flex; flex-direction:column; min-height:0; min-width:0; overflow:hidden; }
+  .tv-ph { display:flex; align-items:center; gap:8px; min-height:30px; padding:0 8px 0 12px; background:var(--chrome); border-bottom:1px solid var(--chrome-line); flex:none; }
+  .tv-pt { font:700 10px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .tv-count { font:500 10px/1 var(--mono); color:var(--faint); padding:2px 5px; background:var(--surface2); border-radius:8px; }
+  .tv-scroll { overflow-y:auto; min-height:0; }
+  /* avatars (same shape as the crew room) */
+  .av { position:relative; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; flex:none;
+    font:700 14px/1 var(--sans); color:#15171b; background:var(--c, var(--v-none)); user-select:none; }
+  .av .badge { position:absolute; right:-4px; bottom:-4px; width:19px; height:19px; border-radius:50%; background:var(--tab-room);
+    display:grid; place-items:center; box-shadow:0 0 0 1.5px var(--tab-room); }
+  .av .badge img { width:12px; height:12px; }
+  .av.sm { width:30px; height:30px; font-size:12px; }
+  .av.sm .badge { width:16px; height:16px; } .av.sm .badge img { width:10px; height:10px; }
+  .av.xs { width:22px; height:22px; font-size:9.5px; }
+  .av.xs .badge { width:13px; height:13px; right:-3px; bottom:-3px; } .av.xs .badge img { width:9px; height:9px; }
+  .logo-openai { filter:invert(1); }
+  @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .logo-openai { filter:none; } }
+  :root[data-theme="light"] .logo-openai { filter:none; }
+  /* thread outline */
+  .tv-outline { padding:8px 6px; }
+  .tv-ot { display:grid; grid-template-columns:30px minmax(0,1fr) auto; gap:9px; align-items:center; padding:7px 8px; border-radius:6px; cursor:pointer;
+    color:inherit; text-decoration:none; }
+  .tv-ot:hover { background:var(--surface2); text-decoration:none; }
+  .tv-ot.focus { background:color-mix(in srgb, var(--c) 10%, var(--surface2)); box-shadow:inset 2px 0 0 var(--c); }
+  .tv-ot .n { font-weight:600; color:var(--c); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tv-ot .s { font-size:11.5px; color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tv-ot .s .bad { color:var(--bad); } .tv-ot .s .warn { color:var(--warn); } .tv-ot .s .run { color:var(--running); }
+  .tv-ot .id { font:11px var(--mono); color:var(--faint); }
+  .tv-oline { width:2px; height:8px; background:var(--line); margin:-1px 0 -1px 30px; }
+  .tv-note { padding:10px 14px; font-size:12px; color:var(--faint); border-top:1px solid var(--chrome-line); line-height:1.5; }
+  .tv-note b { color:var(--muted); font-weight:500; font-family:var(--mono); font-size:11.5px; }
+  /* conversation */
+  .tv-feed { background:var(--tab-room); padding:18px 0 48px; }
+  .tv-day { display:flex; align-items:center; gap:12px; margin:0 28px 14px; color:var(--faint); font-size:11.5px; font-weight:600; }
+  .tv-day::before, .tv-day::after { content:""; flex:1; height:1px; background:var(--line-soft); }
+  .tv-mark { display:flex; align-items:center; gap:10px; margin:26px 28px 14px; color:var(--faint); font-size:11.5px; scroll-margin-top:12px; }
+  .tv-mark::before, .tv-mark::after { content:""; flex:1; height:1px; background:var(--line-soft); }
+  .tv-mark a { color:var(--muted); font:600 11.5px var(--mono); }
+  .tv-mark .k { font:600 10px var(--sans); letter-spacing:.08em; text-transform:uppercase; }
+  /* Each turn is one block: the ask as a row, the answer as a row, full
+     width. Asks and answers here are long documents, not chat lines. */
+  .tv-block { margin:0 28px; border:1px solid var(--line-soft); border-radius:10px; overflow:hidden; background:var(--surface); }
+  .tv-block.focus { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow:0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .tv-msg { display:grid; grid-template-columns:36px minmax(0, 1fr); column-gap:14px; padding:14px 20px 16px 17px;
+    border-left:3px solid color-mix(in srgb, var(--c) 65%, transparent); background:color-mix(in srgb, var(--c) 3%, var(--surface)); }
+  .tv-msg + .tv-msg, .tv-block > .tv-sys { border-top:1px solid var(--line-soft); }
+  .tv-msg .col { min-width:0; }
+  .tv-mh { display:flex; align-items:center; gap:8px; margin:6px 0 8px; flex-wrap:wrap; min-height:24px; }
+  .tv-mh .nm { font-weight:600; font-size:15px; color:var(--c); }
+  .tv-mh time { color:var(--faint); font-size:11.5px; }
+  .tv-role { font:600 10.5px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; color:color-mix(in srgb, var(--c) 80%, var(--fg));
+    background:color-mix(in srgb, var(--c) 12%, transparent); border:1px solid color-mix(in srgb, var(--c) 45%, transparent); border-radius:9px; padding:3px 8px; }
+  .tv-st { font:600 10.5px/1 var(--sans); letter-spacing:.06em; text-transform:uppercase; padding:3px 7px; border-radius:3px; color:var(--faint); background:var(--surface2); }
+  .tv-st.failed, .tv-st.orphaned, .tv-st.stale { color:var(--bad); background:var(--del-bg); }
+  .tv-st.timeout { color:var(--warn); }
+  .tv-st.pending { color:var(--running); background:var(--running-tint); }
+  .tv-bubble { font-size:13.5px; line-height:1.65; color:var(--fg); overflow-wrap:anywhere; }
+  .tv-bubble .md { color:inherit; font-size:13.5px; line-height:1.65; max-width:1100px; }
+  .tv-bubble .md > :first-child { margin-top:0; }
+  .tv-bubble .md > :last-child { margin-bottom:0; }
+  /* The ask: a quieter row, keyed to the accent rather than a vendor. */
+  .tv-msg.sent { background:color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+  .tv-msg.sent .tv-mh .nm { color:var(--fg); }
+  .tv-msg.sent .tv-bubble { color:var(--body); }
+  .tv-clamp > .md { max-height:160px; overflow:hidden; -webkit-mask-image:linear-gradient(#000 55%, transparent); mask-image:linear-gradient(#000 55%, transparent); }
+  .tv-more { display:inline-flex; align-items:center; gap:4px; margin-top:8px; font-size:12.5px; color:var(--muted); cursor:pointer; background:none; border:0; padding:0; }
+  .tv-more:hover { color:var(--fg); }
+  .tv-foot { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:12px 0 0; font-size:11.5px; color:var(--faint); }
+  .tv-foot .tok { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .tv-att { display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px; border-radius:11px; border:1px solid var(--line-soft);
+    background:var(--surface2); color:var(--muted); font:500 11px var(--sans); cursor:pointer; }
+  .tv-att:hover, .tv-att[aria-expanded="true"] { border-color:var(--line); color:var(--fg); }
+  .tv-att .a { color:var(--add); font-family:var(--mono); } .tv-att .d { color:var(--del); font-family:var(--mono); }
+  .tv-attbody { margin-top:8px; }
+  .tv-attbody pre.diffview { max-height:420px; }
+  .tv-attbody .events { max-height:340px; overflow:auto; }
+  .tv-sys { display:flex; justify-content:flex-start; padding:10px 20px 10px 70px; }
+  .tv-sys > span { display:inline-flex; align-items:center; gap:7px; max-width:86%; padding:5px 12px; border-radius:14px; background:var(--surface2);
+    border:1px solid var(--line-soft); color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
+  .tv-sys.bad > span { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, transparent); }
+  .tv-sys.warn > span { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent); }
+  .tv-sys a { color:inherit; }
+  /* turn record */
+  .tv-kv { display:grid; grid-template-columns:88px minmax(0,1fr); gap:5px 10px; font-size:12px; margin:0; padding:10px 12px 12px; }
+  .tv-kv dt { color:var(--faint); } .tv-kv dd { margin:0; color:var(--body); overflow-wrap:anywhere; }
+  .tv-kv dd.mono { font:11.5px var(--mono); }
+  .tv-sec { border-bottom:1px solid var(--chrome-line); }
+  .tv-sh { display:flex; align-items:center; gap:8px; height:30px; padding:0 8px 0 12px; }
+  .tv-meter { height:6px; border-radius:3px; background:var(--surface2); overflow:hidden; display:flex; margin:0 12px; }
+  .tv-meter i { display:block; height:100%; }
+  .tv-legend { display:flex; gap:12px; flex-wrap:wrap; padding:7px 12px 12px; font-size:11px; color:var(--faint); }
+  .tv-legend b { font:500 11px var(--mono); color:var(--muted); }
+  .tv-legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; vertical-align:-1px; }
+  .tv-files { padding:2px 12px 12px; display:grid; gap:3px; font:11.5px var(--mono); color:var(--muted); }
+  .tv-files div { display:flex; justify-content:space-between; gap:10px; }
+  .tv-files span:last-child { color:var(--faint); }
+  .tv-toast { position:fixed; bottom:20px; right:20px; z-index:60; background:var(--surface2); border:1px solid var(--line); color:var(--fg);
+    border-radius:8px; padding:7px 12px; font-size:12.5px; box-shadow:0 10px 28px -10px #000c; }
+  @media (max-width:1100px) { .tv-main, .tv-main.no-left { grid-template-columns:0 0 minmax(0,1fr) 0 0; } .tv-right, .tv-split-r { display:none !important; } .tv-panes button[data-pane="right"] { display:none; } }
+  @media (max-width:760px) { .tv-main, .tv-main.no-right { grid-template-columns:0 0 minmax(0,1fr) 0 0; } .tv-left, .tv-split-l { display:none !important; } .tv-panes { display:none; }
+    .tv-block, .tv-mark, .tv-day { margin-left:10px; margin-right:10px; } .tv-msg { grid-template-columns:30px minmax(0,1fr); column-gap:10px; padding:12px 12px 14px 10px; }
+    .tv-msg > .av { width:30px; height:30px; font-size:12px; } .tv-sys { padding-left:12px; } .tv-bar .tv-chip { display:none; } }
+  /* project table: agent cells and kinds */
+  .agentcell { display:inline-flex; align-items:center; gap:8px; }
+  .agentcell .nm { font-weight:500; }
+  .kindchip { display:inline-block; font:500 11px/1 var(--sans); padding:3px 7px; border-radius:9px; border:1px solid var(--line); color:var(--muted); white-space:nowrap; }
+
+  /* ---- project turns table ---- */
+  .thead2 { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:0 0 14px; }
+  .statchip { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:11px; border:1px solid var(--line);
+    font:500 11.5px var(--sans); color:var(--muted); white-space:nowrap; }
+  .statchip.bad { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, transparent); }
+  .statchip.warn { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent); }
+  .statchip.run { color:var(--running); border-color:var(--running-border); }
+  .statchip.tok { font:500 11px var(--mono); }
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:auto; }
+  .fseg { display:inline-flex; height:26px; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .fseg button { display:inline-flex; align-items:center; gap:6px; border:0; padding:0 10px; background:transparent; color:var(--muted);
+    font:500 12px var(--sans); cursor:pointer; white-space:nowrap; }
+  .fseg button + button { border-left:1px solid var(--line); }
+  .fseg button:hover { background:var(--surface2); color:var(--fg); }
+  .fseg button[aria-pressed="true"] { background:var(--surface2); color:var(--fg); font-weight:600; }
+  .fseg button .n { font:500 10.5px var(--mono); color:var(--faint); }
+  .fseg .av.xs { width:16px; height:16px; font-size:8px; }
+  .fseg .av.xs .badge { display:none; }
+  .stcell { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+  .stcell .dot { margin:0; }
+  .relink { font:500 11.5px var(--mono); color:var(--muted); padding:2px 6px; border-radius:4px; border:1px solid transparent; }
+  .relink:hover { border-color:var(--line); color:var(--fg); text-decoration:none; background:var(--surface2); }
+  td.idcell a { font:600 12px var(--mono); color:var(--muted); }
+  tr.click:hover td.idcell a { color:var(--accent); }
+  .tokcell { display:inline-flex; align-items:center; gap:10px; justify-content:flex-end; white-space:nowrap; }
+  .relink, .agentcell .nm { white-space:nowrap; }
+  @media (max-width:1280px) { .agentcell .faint { display:none; } }
+  .nomatch td { text-align:center; color:var(--faint); padding:22px; }
+
+  /* ---- project list ---- */
+  .projcell { display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .projcell .pn { font-weight:600; font-size:13px; color:var(--fg); white-space:nowrap; }
+  tr.click:hover .projcell .pn { color:var(--accent); }
+  .projcell .pp { font:11px var(--mono); color:var(--faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .healthcell { display:inline-flex; flex-wrap:nowrap; gap:5px; align-items:center; }
+  .hchip { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 7px; border-radius:10px; border:1px solid var(--line);
+    font:500 11px var(--sans); white-space:nowrap; color:var(--muted); }
+  .hchip.run { color:var(--running); border-color:var(--running-border); }
+  .hchip.bad { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 40%, transparent); }
+  .hchip.warn { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 40%, transparent); }
+  .hchip .dot { margin:0; }
+  .lastcell { display:inline-flex; align-items:center; gap:8px; min-width:0; white-space:nowrap; }
+  .lastcell .tx { color:var(--faint); font-size:11.5px; overflow:hidden; text-overflow:ellipsis; max-width:220px; display:inline-block; vertical-align:bottom; }
+  .projcell .pp { max-width:280px; }
+  @media (max-width:1600px) { .lastcell .tx { display:none; } .projcell .pp { max-width:230px; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="back" title="back" onclick="history.back()">&#8592;</button>
+  <div class="brand"><span id="themer" title="switch light/dark (remembered in this browser; follows the browser setting until first click)"><span class="mark" aria-hidden="true"><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i></span><svg class="bulb" width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.5.4.8 1 .8 1.6v.2h3.6v-.2c0-.6.3-1.2.8-1.6A4.5 4.5 0 0 0 8 1.5Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.5 13.5h3M7 15h2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><b class="txt">xo</b></span><span>viewer</span></div>
+  <nav id="xo-nav" aria-label="XO sections"></nav>
+  <span id="crumbs"></span>
+  <span class="spacer"></span>
+  <span id="tick"></span>
+  <span id="beat" title="polling every 2s — click to reload"><span class="b"></span><svg class="r" width="12" height="12" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M13.9 1.6 L13.9 4.6 L10.9 4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+</header>
+<main id="main"></main>
+<div id="rooms-host"></div>
+<script>
+"use strict";
+const POLL_MS = 2000;
+const $main = document.getElementById("main");
+const $crumbs = document.getElementById("crumbs");
+const $tick = document.getElementById("tick");
+const $nav = document.getElementById("xo-nav");
+const crewToken = document.querySelector('meta[name="xo-crew-token"]').content;
+const TABS_KEY = "xo-room-tabs";
+let roomTabs = [];
+try { roomTabs = JSON.parse(localStorage.getItem(TABS_KEY) || "[]").filter(x => typeof x === "string" && /^[\w.-]{1,80}$/.test(x)).slice(0, 16); } catch (e) {}
+let roomViewName = null;
+let lastNavigation = {epoch:null, seq:0};
+try {
+  const savedNavigation = JSON.parse(sessionStorage.getItem("xo-room-navigation") || "null");
+  if (savedNavigation && typeof savedNavigation.epoch === "string" && Number.isSafeInteger(savedNavigation.seq)) lastNavigation = savedNavigation;
+} catch (e) {}
+let lastTurnHash = null; // turn pages render once per navigation, not per tick
+let eventState = null;   // {key, id, offset, box, ts, lines} for the live tail
+// Default and reset order on every view is LAST ACTIVITY, newest first
+// (operator, 2026-09-04): `last_activity_ts` is server-computed as the max
+// of a turn's creation time, its last event while pending, and its finish
+// time once done -- so a long review that wrote an event a moment ago sits
+// on top, not under later pings. Column clicks sort exactly as before.
+const DEFAULT_SORT = { projects: { col: "last", dir: -1 }, turns: { col: "activity", dir: -1 } };
+const activityOf = t => t.last_activity_ts || t.last_ts || t.ts || "";
+const sorts = {
+  projects: { ...DEFAULT_SORT.projects },
+  turns: { ...DEFAULT_SORT.turns },
+};
+const turnFilters = {};  // project key -> {show, brand}, for this page's life
+const projectFilter = { show: "all" };  // the project list's filter, for this page's life
+const LOG_MAX = Math.log10(30e6); // token bars are log-scale; ~30M is the observed ceiling
+// Narrow windows (a sidebar beside a code session) get a feed, not a table.
+const narrowMq = window.matchMedia("(max-width: 720px)");
+narrowMq.addEventListener("change", () => { lastTurnHash = null; refresh(true); });
+
+// ---- tiny DOM + text helpers --------------------------------------------
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (k === "onclick") node.onclick = v;
+    else if (k === "html") node.innerHTML = v; // only ever fed sanitized md/diff
+    else node.setAttribute(k, v);
+  }
+  for (const child of children) {
+    node.append(child instanceof Node ? child : document.createTextNode(child));
+  }
+  return node;
+}
+
+function esc(s) {
+  return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function fmtTokens(t) {
+  if (t == null) return "—";
+  if (t >= 1e6) return (t / 1e6).toFixed(1) + "M";
+  if (t >= 1e3) return Math.round(t / 1e3) + "k";
+  return String(t);
+}
+
+// Input tokens, honestly: the submitted total plus the part of it the
+// vendor did NOT serve from its prompt cache. A 2.7M total reads as an
+// alarm when only ~155k of it was actually fresh (codex review,
+// 2026-09-04). Fresh is derived here and never stored; a missing split
+// (antigravity, or a record older than the field) or an impossible one
+// (cached > submitted, a corrupt record) prints the bare total.
+function freshTokens(t) {
+  const submitted = t.input_tokens, cached = t.cached_input_tokens;
+  if (typeof submitted !== "number" || typeof cached !== "number") return null;
+  if (cached < 0 || cached > submitted) return null;
+  return submitted - cached;
+}
+
+function fmtInput(t) {
+  const fresh = freshTokens(t);
+  return fmtTokens(t.input_tokens)
+    + (fresh == null ? "" : " (" + fmtTokens(fresh) + " fresh)");
+}
+
+// The exact figures the abbreviations round away, for a cell's title.
+function tokenTitle(t) {
+  const fresh = freshTokens(t);
+  return fresh == null ? null
+    : t.input_tokens + " submitted, " + t.cached_input_tokens
+      + " from cache, " + fresh + " fresh";
+}
+
+function fmtDuration(s) {
+  if (s == null) return "";
+  if (s < 90) return s + "s";
+  if (s < 3600) return Math.floor(s / 60) + "m" + String(s % 60).padStart(2, "0") + "s";
+  return Math.floor(s / 3600) + "h" + String(Math.floor((s % 3600) / 60)).padStart(2, "0") + "m";
+}
+
+function age(ts) {
+  if (!ts) return "";
+  const s = Math.max(0, (Date.now() - Date.parse(ts)) / 1000);
+  if (s < 90) return Math.round(s) + "s ago";
+  if (s < 5400) return Math.round(s / 60) + "m ago";
+  if (s < 129600) return Math.round(s / 3600) + "h ago";
+  return Math.round(s / 86400) + "d ago";
+}
+
+function localTime(ts) {
+  return ts ? new Date(ts).toLocaleString() : "";
+}
+
+// An `--app=` window (display-mode: standalone) tells the server where it
+// is on every poll, so the launcher can reopen it at the same place next
+// time. The server only remembers it in memory and hands it back on
+// /api/me; the launcher is what writes it down (~/.xo/viewer-window.json).
+// A tabbed browser window says nothing: its size is not the sidebar's.
+const STANDALONE = window.matchMedia("(display-mode: standalone)").matches;
+function windowHeaders() {
+  if (!STANDALONE) return {};
+  return { "X-XO-Window": [window.screenX, window.screenY, window.outerWidth, window.outerHeight].join(",") };
+}
+
+// The poll carries the bounds every 2s while the page is visible; a
+// resize and the window closing report at once, so the last position
+// is not lost to a hidden page's throttled timer.
+if (STANDALONE) {
+  const report = () => { try { fetch("/api/me", { headers: windowHeaders(), keepalive: true }); } catch (e) {} };
+  window.addEventListener("resize", report);
+  window.addEventListener("pagehide", report);
+}
+
+async function api(path) {
+  const res = await fetch(path, { headers: windowHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function tokenBar(tokens, soft) {
+  const bar = el("span", { class: "tokbar" });
+  if (tokens) {
+    const frac = Math.min(1, Math.log10(Math.max(tokens, 10)) / LOG_MAX);
+    bar.append(el("i", { class: soft ? "soft" : "", style: "width:" + Math.round(frac * 100) + "%" }));
+  }
+  return bar;
+}
+
+function heatStrip(days) {
+  const strip = el("span", { class: "heat", title: "activity, last 14 days" });
+  const max = Math.max(1, ...days);
+  days.forEach((n, i) => {
+    const seg = el("i");
+    if (n > 0) {
+      const r = n / max;
+      seg.style.background = i === days.length - 1 ? "var(--accent)"
+        : r < 0.34 ? "var(--ramp1)" : r < 0.67 ? "var(--ramp2)" : "var(--ramp3)";
+      if (i === days.length - 1) seg.className = "today"; // animates when live
+    }
+    seg.title = n ? n + (n === 1 ? " turn" : " turns") : "";
+    strip.append(seg);
+  });
+  return strip;
+}
+
+// ---- model identity ------------------------------------------------------
+
+// The model FAMILY is the primary identity; the CLI is supplemental. A CLI
+// maps to a brand only where that is true to the best of our knowledge (a
+// recorded model that says otherwise always wins — the proxy case).
+const CLI_INFO = {
+  codex: { brand: "ChatGPT", color: "var(--v-openai)" },
+  claude: { brand: "Claude", color: "var(--v-anthropic)" },
+  antigravity: { brand: "Gemini", color: "var(--v-google)" },
+};
+const FAMILIES = [
+  [/^gemini/i, { brand: "Gemini", color: "var(--v-google)" }],
+  [/^(chatgpt|gpt|codex|o\d)/i, { brand: "ChatGPT", color: "var(--v-openai)" }],
+  [/^(claude|opus|sonnet|haiku|fable)/i, { brand: "Claude", color: "var(--v-anthropic)" }],
+  [/^deepseek/i, { brand: "DeepSeek", color: "var(--v-deepseek)" }],
+];
+
+// The party that answered. `meta.model` is what was dispatched (or, once
+// finalized, what the vendor reported); `model_seen` is what the adapter's
+// first init event named, read by the server from raw.jsonl while the record
+// still says null. "default" survives only while neither is known; once the
+// model is known every identity spot shows it, with `chosen` saying that no
+// model was requested (the tooltip says "chose X").
+function knownModel(t) { return t.model || t.model_seen || null; }
+
+function modelInfo(t) {
+  const cli = CLI_INFO[t.agent] || { brand: t.agent, color: "var(--v-none)" };
+  let effort = t.effort || null;
+  const model = knownModel(t);
+  const chosen = !t.model && !!t.model_seen;
+  if (!model) {
+    return { color: cli.color, brand: cli.brand, detail: "default", client: t.agent, effort, model: null, chosen: false };
+  }
+  let raw = model;
+  const em = raw.match(/[-_](low|medium|high)$/i);
+  if (em) { effort = effort || em[1].toLowerCase(); raw = raw.slice(0, em.index); }
+  let fam = null;
+  for (const [re, info] of FAMILIES) if (re.test(raw)) { fam = info; break; }
+  let rest = fam ? raw.replace(/^(gemini|claude|gpt|codex|deepseek)[-_.]?/i, "") : raw;
+  rest = rest.split(/[-_]/).filter(Boolean)
+    .map(w => /^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    .replace(/(\d) (?=\d)/g, "$1.");  // opus-5-5 -> Opus 5.5
+  return {
+    color: fam ? fam.color : cli.color,
+    brand: fam ? fam.brand : cli.brand,
+    detail: rest || null,
+    client: t.agent,
+    effort,
+    model,
+    chosen,
+  };
+}
+
+// Tooltip for an identity spot: "<model> via <agent>", or "chose <model>
+// via <agent>" when no model was requested and the init event named it.
+function modelTitle(t) {
+  const info = modelInfo(t);
+  const who = info.model ? (info.chosen ? "chose " + info.model + " " : info.model + " ") : "";
+  return who + "via " + t.agent;
+}
+
+function prettyName(name) {
+  let fam = null;
+  for (const [re, info] of FAMILIES) if (re.test(name)) { fam = info; break; }
+  const label = name.split(/[-_]/).filter(Boolean)
+    .map(w => w.toLowerCase() === "gpt" ? "GPT"
+      : /^\d/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(" ")
+    .replace(/(\d) (?=\d)/g, "$1.");
+  return { color: fam ? fam.color : "var(--v-none)", label };
+}
+
+function identityBadge(name, title) {
+  const info = prettyName(name);
+  return el("span", { class: "byline", title: title || name },
+    el("span", { class: "dot", style: "background:" + info.color }), info.label);
+}
+
+const LOGOS = { Claude: "claude", ChatGPT: "openai", Gemini: "gemini" };
+// A round avatar: the brand's initial on its color, the vendor mark as a badge.
+function avatarEl(brand, color, size = "") {
+  const logo = LOGOS[brand];
+  // Initials that stay distinct across vendors: ChatGPT is G, Gemini Ge.
+  const initial = { ChatGPT: "G", Gemini: "Ge", DeepSeek: "D" }[brand] || (brand || "?")[0].toUpperCase();
+  const av = el("span", { class: "av" + (size ? " " + size : ""), style: "--c:" + color, "aria-hidden": "true" }, initial);
+  if (logo) av.append(el("span", { class: "badge" }, el("img", { src: "/logos/" + logo + ".svg", alt: "", class: "logo-" + logo })));
+  return av;
+}
+function modelAvatar(t, size) { const info = modelInfo(t); return avatarEl(info.brand, info.color, size); }
+function authorAvatar(name, size) {
+  const p = prettyName(name || "");
+  let brand = null;
+  for (const [re, info] of FAMILIES) if (re.test(name || "")) { brand = info.brand; break; }
+  return avatarEl(brand || p.label || "?", p.color, size);
+}
+function modelLabel(t) { const info = modelInfo(t); return info.brand + (info.detail && info.detail !== "default" ? " " + info.detail : ""); }
+
+function agentCell(t) {
+  const info = modelInfo(t);
+  return el("span", { class: "agentcell", title: modelTitle(t) },
+    modelAvatar(t, "xs"),
+    el("span", { class: "nm" },
+      info.brand + (info.detail ? " " + info.detail : "")
+      + (info.effort ? " · " + info.effort : "")),
+    el("span", { class: "faint", style: "font-size:11px" }, t.agent));
+}
+
+function statusCell(turn) {
+  // Design rule: done is quiet — only exceptional states carry color.
+  if (turn.status === "done") return el("span", { class: "stcell s-done" }, el("span", { class: "dot", style: "background:var(--ramp2)" }), "done");
+  if (turn.status === "pending") {
+    if (turn.stale) {
+      const cell = el("span", {
+        class: "s-stale",
+        title: "pending, but its dispatch is dead; run `xo status` to reconcile",
+      }, "stale");
+      // A stale turn is an error state too: fix, but no dismiss -- it is
+      // a status, not a text, and `xo status` is what clears it.
+      if (turn._key) cell.append(fixControls(turn._key, { turn: turn.id }, null));
+      return cell;
+    }
+    return el("span", { class: "s-pending" },
+      el("span", { class: "dot pulse", style: "background:var(--running)" }), "running");
+  }
+  const tone = turn.status === "timeout" && errTone(turn) === "warn" ? "var(--warn)" : "var(--bad)";
+  return el("span", Object.assign(
+    { class: "stcell s-" + turn.status },
+    turn.error ? { title: turn.error } : {}), el("span", { class: "dot", style: "background:" + tone }), turn.status);
+}
+
+// failed/orphaned read red, timeout amber — one mapping, used everywhere
+// the recorded `error` reason renders. A timeout whose kill could not be
+// confirmed (the record says the agent may still be running) is not a
+// plain timeout: it reads red, because quota may still be burning.
+function errTone(turn) {
+  if (turn.status !== "timeout") return "err";
+  return /may still be running/.test(turn.error || "") ? "err" : "warn";
+}
+
+// ---- markdown (escape first, then transform; only http(s) links) ---------
+
+function mdInline(s) { // s is already HTML-escaped
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (m, c) => { codes.push(c); return "\x00" + (codes.length - 1) + "\x00"; });
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[\s(])\*([^*\s](?:[^*]*[^*\s])?)\*(?=[\s.,;:!?)]|$)/g, "$1<em>$2</em>");
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+    '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\x00(\d+)\x00/g, (m, i) => "<code>" + codes[i] + "</code>");
+}
+
+function splitRow(line) {
+  return line.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split("|").map(s => s.trim());
+}
+
+function mdToHtml(text) {
+  const out = [];
+  const lines = text.split(/\r?\n/);
+  let i = 0, para = [];
+  const flush = () => {
+    if (para.length) { out.push("<p>" + mdInline(esc(para.join(" "))) + "</p>"); para = []; }
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^\s*```/.test(line)) {
+      flush();
+      const buf = []; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i]); i++; }
+      i++;
+      out.push('<pre class="codeblock"><code>' + esc(buf.join("\n")) + "</code></pre>");
+      continue;
+    }
+    if (/^\s*$/.test(line)) { flush(); i++; continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { flush(); const n = h[1].length; out.push(`<h${n}>` + mdInline(esc(h[2])) + `</h${n}>`); i++; continue; }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { flush(); out.push("<hr>"); i++; continue; }
+    if (/^\s*>/.test(line)) {
+      flush();
+      const buf = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) { buf.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+      out.push("<blockquote>" + mdToHtml(buf.join("\n")) + "</blockquote>");
+      continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && /^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/.test(lines[i + 1]) && lines[i + 1].includes("-")) {
+      flush();
+      const head = splitRow(line);
+      i += 2;
+      let t = "<table><tr>" + head.map(c => "<th>" + mdInline(esc(c)) + "</th>").join("") + "</tr>";
+      while (i < lines.length && lines[i].includes("|") && !/^\s*$/.test(lines[i])) {
+        t += "<tr>" + splitRow(lines[i]).map(c => "<td>" + mdInline(esc(c)) + "</td>").join("") + "</tr>";
+        i++;
+      }
+      out.push(t + "</table>");
+      continue;
+    }
+    const li = line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      flush();
+      const ordered = /^\d/.test(li[1]);
+      const items = [];
+      while (i < lines.length) {
+        const m = lines[i].match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+        if (m) { items.push(m[2]); i++; }
+        else if (items.length && /^\s{2,}\S/.test(lines[i])) { items[items.length - 1] += " " + lines[i].trim(); i++; }
+        else break;
+      }
+      const tag = ordered ? "ol" : "ul";
+      out.push(`<${tag}>` + items.map(x => "<li>" + mdInline(esc(x)) + "</li>").join("") + `</${tag}>`);
+      continue;
+    }
+    para.push(line.trim());
+    i++;
+  }
+  flush();
+  return out.join("\n");
+}
+
+function diffToHtml(text) {
+  return text.split(/\r?\n/).map(l => {
+    const e = esc(l) || " ";
+    if (/^(diff |index |\+\+\+|---)/.test(l)) return '<span class="d-meta">' + e + "</span>";
+    if (l.startsWith("@@")) return '<span class="d-hunk">' + e + "</span>";
+    if (l.startsWith("+")) return '<span class="d-add">' + e + "</span>";
+    if (l.startsWith("-")) return '<span class="d-del">' + e + "</span>";
+    return e;
+  }).join("\n");
+}
+
+// One element per streamed event. The adapters' formatter convention: item
+// events lead with "[type]", lifecycle lines ("turn started", "session
+// abc…", "turn completed …") are bare prose.
+function eventLineEl(line) {
+  // "    | " marks a subagent's event (claude --forward-subagent-text);
+  // a "!" inside the tag marks an error ([tool_result!]).
+  const m = /^(\s*\|\s)?\[([a-z0-9_.]+)(!?)\]/i.exec(line);
+  if (!m) return el("div", { class: "evline ev-plain" }, line);
+  const kind = m[2].toLowerCase().replace(/\./g, "-"); // item.started -> item-started
+  const cls = ["evline", "ev-" + kind];
+  if (m[3]) cls.push("ev-bang");
+  if (m[1]) cls.push("ev-sub");
+  const tag = "[" + m[2] + m[3] + "]";
+  return el("div", { class: cls.join(" ") },
+    el("span", { class: "ev-tag" }, tag),
+    line.slice(m[0].length));
+}
+
+// ---- live events: collapsing -----------------------------------------------
+// The lines the server has streamed for the live turn are kept verbatim on
+// eventState.lines, and the box is rendered FROM that array by a pure
+// function -- never as state accumulated line by line. On the replay path
+// (the waiter pruned raw.jsonl, the server restarted from byte 0) the whole
+// file comes back at once and replaces the box; an incremental collapse
+// would render that replay uncollapsed, at exactly the moment nobody is
+// watching for it (handoff landmine, 2026-09-04). The dots are decoration:
+// raw.jsonl and `xo tail` stay one line per event, and each row's title
+// carries the true count.
+// Exactly what adapters/claude.format_event emits: an optional subagent
+// prefix of four spaces, a bar and a space; the block-cumulative total; and
+// the event's own increment. A first event of a block has delta == total
+// (true at all 15 recorded block starts), which is how two blocks are told
+// apart even when the new block's first tick exceeds the old block's peak.
+const PULSE_RE = /^(    \| )?\[thinking_tokens\] (\d+)(?: \+(\d+))?$/;
+const ROW_CAP = 10;       // occurrences one collapsed row holds; then a fresh row
+const MAX_PERIOD = 3;     // cycles of 1..3 lines collapse; longer ones never do
+const PULSE_DOTS_CAP = 80; // dots per thinking-block row; the number carries the rest
+
+function pulseOf(line) {
+  const m = PULSE_RE.exec(line);
+  if (!m) return null;
+  const value = Number(m[2]);
+  const delta = m[3] === undefined ? null : Number(m[3]);
+  // A block starts when the counter resets (value <= previous, checked by
+  // the caller) or when the event's increment IS its total.
+  return { prefix: m[1] || "", value, starts: delta !== null && delta === value && value > 0 };
+}
+
+// lines -> rows, deterministic and greedy. A row is one of
+//   {kind: "line",  line}
+//   {kind: "group", pattern: [line...], count}  -- count occurrences (2..ROW_CAP)
+//   {kind: "pulse", prefix, value, ticks}       -- one thinking block
+// Repeats are EXACT text: two [agent_message] lines with different prose are
+// two events. A group needs its pattern twice before it exists, so a partial
+// trailing cycle renders as plain lines until the next poll completes it.
+// The claude counter is cumulative WITHIN a thinking block and restarts at
+// each new block (tests/fixture_thinking_counter.py, recorded truth): a
+// climbing value continues the row, anything else starts one, so a row
+// never shows a value going backwards.
+function collapseEvents(lines) {
+  const rows = [];
+  const n = lines.length;
+  let i = 0;
+  while (i < n) {
+    const line = lines[i];
+    const last = rows[rows.length - 1];
+    const pulse = pulseOf(line);
+    if (pulse) {
+      if (last && last.kind === "pulse" && last.prefix === pulse.prefix && pulse.value > last.value && !pulse.starts) {
+        last.value = pulse.value; last.ticks += 1;
+      } else {
+        rows.push({ kind: "pulse", prefix: pulse.prefix, value: pulse.value, ticks: 1 });
+      }
+      i += 1;
+      continue;
+    }
+    if (last && last.kind === "group" && last.count < ROW_CAP) {
+      const p = last.pattern.length;
+      let whole = i + p <= n;
+      for (let k = 0; whole && k < p; k++) if (lines[i + k] !== last.pattern[k]) whole = false;
+      if (whole) { last.count += 1; i += p; continue; }
+    }
+    // Which period to start a group with: every candidate 1..MAX_PERIOD is
+    // measured by how many lines its whole repetitions absorb (up to
+    // ROW_CAP), and the longest span wins -- the shortest period only breaks
+    // ties. Greedy shortest-first fragmented `A A B A A B` into two [A]
+    // groups and two plain B (review B and the blind second opinion agreed).
+    let period = 0, best = 0, reps = 0;
+    for (let p = 1; p <= MAX_PERIOD && i + 2 * p <= n; p++) {
+      let bad = false;
+      for (let k = 0; !bad && k < p; k++) if (pulseOf(lines[i + k])) bad = true;
+      // Only PRIMITIVE patterns compete: [X, X] is period 1 written twice,
+      // and letting it absorb 20 lines as ten repetitions of two would
+      // turn 25 identical lines into 8 x [X,X,X] plus a stray. With
+      // MAX_PERIOD 3 the only proper divisor is 1, so "all lines equal".
+      if (!bad && p > 1) {
+        let uniform = true;
+        for (let k = 1; uniform && k < p; k++) if (lines[i + k] !== lines[i]) uniform = false;
+        if (uniform) bad = true;
+      }
+      if (bad) continue;
+      let r = 1;
+      while (r < ROW_CAP && i + (r + 1) * p <= n) {
+        let same = true;
+        for (let k = 0; same && k < p; k++) if (lines[i + k] !== lines[i + r * p + k]) same = false;
+        if (!same) break;
+        r += 1;
+      }
+      if (r >= 2 && r * p > best) { best = r * p; period = p; reps = r; }
+    }
+    if (period) { rows.push({ kind: "group", pattern: lines.slice(i, i + period), count: reps }); i += reps * period; continue; }
+    rows.push({ kind: "line", line });
+    i += 1;
+  }
+  return rows;
+}
+
+function rowKey(row) {
+  if (row.kind === "line") return "l\0" + row.line;
+  if (row.kind === "pulse") return "p\0" + row.prefix + "\0" + row.value + "\0" + row.ticks;
+  return "g\0" + row.count + "\0" + row.pattern.join("\0");
+}
+
+function fmtTokensApprox(n) {
+  return n >= 1000 ? "~" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : "~" + n;
+}
+
+function rowEl(row) {
+  if (row.kind === "line") return eventLineEl(row.line);
+  if (row.kind === "pulse") {
+    const dots = ".".repeat(Math.min(row.ticks, PULSE_DOTS_CAP));
+    const node = eventLineEl(row.prefix + "[thinking_tokens] " + dots + " " + fmtTokensApprox(row.value) + " tokens");
+    node.title = "thinking block: " + row.value + " tokens (CLI estimate) over " + row.ticks +
+      " tick" + (row.ticks === 1 ? "" : "s") + " -- one row per block; the counter restarts at each block";
+    return node;
+  }
+  const node = el("div", { class: "evline ev-group", title: row.count + " occurrences" +
+    (row.pattern.length > 1 ? " of this " + row.pattern.length + "-line cycle" : "") });
+  row.pattern.forEach((line, k) => {
+    const child = eventLineEl(line);
+    if (k === row.pattern.length - 1) child.append(el("span", { class: "ev-dots" }, " " + ".".repeat(row.count - 1)));
+    node.append(child);
+  });
+  return node;
+}
+
+// Reconcile the box against the row list: keep the leading rows that are
+// unchanged, replace from the first that differs. Collapsing only ever
+// rewrites the tail, so a normal poll touches a few nodes; a replay
+// replaces from wherever it first diverges.
+function renderEventRows(box, rows) {
+  const kids = box.children;
+  let keep = 0;
+  while (keep < rows.length && keep < kids.length && kids[keep].dataset.key === rowKey(rows[keep])) keep++;
+  while (box.children.length > keep) box.lastChild.remove();
+  for (let k = keep; k < rows.length; k++) {
+    const node = rowEl(rows[k]);
+    node.dataset.key = rowKey(rows[k]);
+    box.append(node);
+  }
+}
+
+// ---- breadcrumbs & tables ------------------------------------------------
+
+function setCrumbs(parts) {
+  $crumbs.replaceChildren();
+  parts.forEach((p, idx) => {
+    if (idx) $crumbs.append(el("span", { class: "sep" }, "/"));
+    const cls = (p.mono ? "id " : "") + (idx === parts.length - 1 ? "here" : "");
+    if (p.href && idx !== parts.length - 1) $crumbs.append(el("a", { href: p.href, class: cls }, p.label));
+    else $crumbs.append(el("span", { class: cls }, p.label));
+  });
+}
+
+function sortable(view, cols, rows, rowExtra) {
+  const state = sorts[view];
+  const data = rows.slice().sort((a, b) => {
+    const x = cols.find(c => c.id === state.col).get(a);
+    const y = cols.find(c => c.id === state.col).get(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * state.dir;
+  });
+  const head = el("tr", {}, ...cols.map(c => {
+    const arrow = state.col === c.id ? (state.dir > 0 ? " ▲" : " ▼") : "";
+    return el("th", {
+      class: c.num ? "num" : "",
+      onclick: () => {
+        if (state.col === c.id) state.dir = -state.dir;
+        else { state.col = c.id; state.dir = c.num ? -1 : 1; }
+        refresh(true);
+      },
+    }, c.label, el("span", { class: "arrow" }, arrow));
+  }));
+  const body = [];
+  for (const r of data) {
+    const tr = el("tr",
+      { class: "click" + (r._live ? " running" : ""), tabindex: "0",
+        onclick: () => location.hash = r._href },
+      ...cols.map(c => el("td", { class: [c.num ? "num" : "", c.cls || ""].join(" ").trim() }, c.render(r))));
+    tr.onkeydown = e => { if (e.key === "Enter") location.hash = r._href; };
+    body.push(tr);
+    const extra = rowExtra ? rowExtra(r, cols.length) : null;
+    if (extra) { tr.classList.add("erow"); body.push(extra); }
+  }
+  return el("div", { class: "tablecard" }, el("table", {}, head, ...body));
+}
+
+// ---- sidebar feed renderers ---------------------------------------------
+
+function fline(edgeColor, text, isEvent) {
+  return el("div", { class: "fline" + (isEvent ? " ev" : "") },
+    el("span", { class: "edge", style: "background:" + edgeColor }),
+    el("span", { class: "txt" }, text));
+}
+
+function feedCard(t, expanded, chainResp) {
+  const info = modelInfo(t);
+  const running = t.status === "pending" && !t.stale;
+  const headBits = [
+    el("span", { class: "fid" }, el("a", { href: t._href }, "#" + t.id)),
+    el("span", { style: "flex-shrink:0", title: modelTitle(t) },
+      el("span", { class: "dot", style: "background:" + info.color }),
+      el("span", { class: "who" }, info.brand)),
+    el("span", { class: "fkind" }, t.kind + (t.role ? " · " + t.role : "")),
+  ];
+  if (t.status !== "done") headBits.push(statusCell(t));
+  if (running) headBits.push(el("span", { class: "mono s-pending" }, fmtDuration(t.duration_s)));
+  else if (t.input_tokens != null && !expanded)
+    headBits.push(el("span", { class: "mono faint" }, fmtInput(t)));
+  headBits.push(el("span", { class: "fage", title: localTime(t.ts) }, age(t.ts)));
+
+  const card = el("div", {
+    class: "fcard" + (running ? " running" : "") + (expanded ? " expanded" : ""),
+    tabindex: "0", onclick: () => location.hash = t._href,
+  }, el("div", { class: "fhead" }, ...headBits));
+  card.onkeydown = e => { if (e.key === "Enter") location.hash = t._href; };
+
+  if (expanded) {
+    // The latest turn earns the full identity + forensics line. No dot
+    // separators: gap spacing separates, and nothing can strand a dot at
+    // a line break.
+    const meta = el("div", { class: "fmeta" },
+      el("span", {}, info.brand + (info.detail ? " " + info.detail : "")
+        + (info.effort ? " · " + info.effort : "")),
+      el("span", {}, t.agent),
+      el("span", {}, fmtInput(t) + " / " + fmtTokens(t.output_tokens)));
+    if (t.duration_s != null && !running) meta.append(el("span", {}, fmtDuration(t.duration_s)));
+    card.append(meta);
+  }
+  const cap = expanded ? 280 : 90;
+  if (t.prompt_head) card.append(fline("var(--prompt-edge)", snippet(t.prompt_head, cap)));
+  if (t.response_head) {
+    card.append(fline("var(--response-edge)", snippet(t.response_head, cap)));
+  } else if (expanded && chainResp) {
+    // The top turn has no response yet — show the latest response up its
+    // chain, attributed to the turn it came from.
+    card.append(fline("var(--response-edge)",
+      "↳ #" + chainResp.id + " · " + snippet(chainResp.response_head, cap)));
+  }
+  if (running && t.last_event) card.append(fline("var(--running)", t.last_event, true));
+  if (t.error && !isDismissed(errKey(t))) {
+    const line = fline(errTone(t) === "warn" ? "var(--warn)" : "var(--bad)", snippet(t.error, cap));
+    line.append(fixControls(t._key, { turn: t.id }, errKey(t)));
+    card.append(line);
+  }
+  return card;
+}
+
+function dayLabel(ts) {
+  if (!ts) return "undated";
+  const d = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date(today.getTime() - 86400e3);
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  if (same(d, today)) return "today";
+  if (same(d, yesterday)) return "yesterday";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function feedProjectCard(p) {
+  const card = el("div", {
+    class: "fcard" + (p._live ? " running" : ""), tabindex: "0",
+    onclick: () => location.hash = p._href,
+  });
+  card.onkeydown = e => { if (e.key === "Enter") location.hash = p._href; };
+  const live = p.running
+    ? el("span", { class: "s-pending", style: "flex-shrink:0" },
+        el("span", { class: "dot pulse", style: "background:var(--running)" }),
+        p.running + " running" + (p.running_s != null ? " · " + fmtDuration(p.running_s) : ""))
+    : p.stale
+      ? el("span", { class: "s-stale", style: "flex-shrink:0" }, p.stale + " stale")
+      : null;
+  card.append(el("div", { class: "fhead" },
+    el("span", { class: "fid", style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto" },
+      el("a", { href: p._href }, p.key)),
+    ...(live ? [live] : []),
+    el("span", { class: "fage", title: localTime(activityOf(p)) }, activityOf(p) ? age(activityOf(p)) : "—"),
+    archiveBtn(p)));
+  card.append(heatStrip(p.days));
+  const lt = p.last_turn;
+  if (lt && (p.running || p.stale)) {
+    // A live project says what is running: kind marker, status, and the
+    // latest activity (live event while pending, else the response head).
+    const summary = lt.status === "pending"
+      ? (lt.last_event || "")
+      : (lt.response_head ? snippet(lt.response_head, 90) : "");
+    card.append(el("div", { class: "fhead", style: "gap:6px" },
+      el("span", { class: "kindmark" }, lt.kind),
+      statusCell(lt),
+      ...(summary ? [el("span", {
+        class: "faint",
+        style: "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1 1 auto",
+      }, summary)] : [])));
+  }
+  card.append(el("div", {
+    class: "muted",
+    style: "font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis",
+  }, p.turn_count + " turns · ",
+    el("span", { class: "mono faint" },
+      p.turn_count ? fmtInput(p) + " / " + fmtTokens(p.output_tokens) : "—")));
+  return card;
+}
+
+// ---- fix link + dismiss (operator decision, 2026-09-04) -------------------
+// Beside every error the page shows: `fix` POSTs identifiers only to
+// /api/fix (the server composes the prompt from disk and opens a terminal
+// running Claude Code; PLAN-viewer-fix-link.md), and ✕ hides that exact
+// error text in this browser (localStorage, like archive) -- it comes back
+// if the text changes, so a transient error can be waved away once and a
+// recurring one is seen again. Nothing on disk changes on this side.
+const FIX_TOKEN_HEADER = "X-XO-Fix-Token";
+const DISMISS_KEY = "xo-dismissed-errors";
+
+function fixToken() {
+  const m = document.querySelector('meta[name="xo-fix-token"]');
+  return m ? m.getAttribute("content") : "";
+}
+
+function dismissedSet() {
+  try { return new Set(JSON.parse(localStorage.getItem(DISMISS_KEY) || "[]")); }
+  catch (e) { return new Set(); }
+}
+
+function isDismissed(k) { return dismissedSet().has(k); }
+
+function dismissError(k) {
+  try {
+    const s = dismissedSet();
+    s.add(k);
+    localStorage.setItem(DISMISS_KEY, JSON.stringify([...s]));
+  } catch (e) { /* storage unavailable — the button just does nothing */ }
+}
+
+function errKey(t) { return t._key + "|t|" + t.id + "|" + (t.error || ""); }
+function problemKey(key, text) { return key + "|p|" + text; }
+
+async function requestFix(body) {
+  const res = await fetch("/api/fix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", [FIX_TOKEN_HEADER]: fixToken() },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+// `ident` is {turn: id}, {problem: index}, or {server_error: true} (then
+// `key` is null: the server's own last exception belongs to no project);
+// `dismissKey` null means no ✕.
+function fixControls(key, ident, dismissKey) {
+  const note = el("span", { class: "fixnote" });
+  const link = el("a", {
+    href: "#", class: "fixlink",
+    title: "open a terminal running Claude Code in the xo clone, pointed at this error",
+    onclick: async (e) => {
+      e.preventDefault(); e.stopPropagation();
+      note.textContent = "launching…";
+      try {
+        const data = await requestFix(Object.assign(key == null ? {} : { project: key }, ident));
+        note.textContent = "launched pid " + data.launched + " — a terminal window opened";
+      } catch (err) {
+        note.textContent = "refused: " + err.message;
+      }
+    },
+  }, "fix");
+  const ctl = el("span", { class: "fixctl" }, link);
+  if (dismissKey) {
+    ctl.append(el("button", {
+      class: "dismissbtn", title: "dismiss — hide this error in this browser until its text changes",
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); dismissError(dismissKey); refresh(true); },
+    }, "✕"));
+  }
+  ctl.append(note);
+  ctl.onclick = (e) => e.stopPropagation(); // the card around it navigates
+  return ctl;
+}
+
+// ---- archive (client-side only) ------------------------------------------
+// "Archive" hides a project from the list, nothing more: the archived keys
+// live in this browser's localStorage, so the server keeps its
+// never-writes-into-~/.xo pledge and the turn record on disk is untouched.
+// No unarchive UI yet (operator decision, 2026-08-30) — clear the
+// "xo-archived-projects" key in devtools to bring one back.
+// Archive hides a project's PAST, not its future: the stored value is
+// {key: archivedAtISO}, and a project whose last activity is newer than
+// that stamp comes back and loses its entry for good (operator,
+// 2026-10-06 -- a review dispatched into a project archived in August
+// never showed up, and nothing on screen said why). The old bare-array
+// form is migrated with "now" as the stamp: hidden until it next moves.
+const ARCHIVE_KEY = "xo-archived-projects";
+
+function archivedMap() {
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "{}"); }
+  catch (e) { return {}; }
+  if (Array.isArray(raw)) {
+    const now = new Date().toISOString();
+    const map = {};
+    for (const k of raw) if (typeof k === "string") map[k] = now;
+    saveArchive(map);
+    return map;
+  }
+  return raw && typeof raw === "object" ? raw : {};
+}
+
+function saveArchive(map) {
+  try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(map)); }
+  catch (e) { /* storage unavailable — the button just does nothing */ }
+}
+
+function archiveProject(key) {
+  const map = archivedMap();
+  map[key] = new Date().toISOString();
+  saveArchive(map);
+}
+
+// Still hidden only while nothing has happened since it was archived.
+// Compared as instants, not strings: the server's "…:53Z" and the
+// browser's "…:53.123Z" do not sort the way the clock does.
+function stillArchived(p, archivedAt) {
+  const since = Date.parse(activityOf(p));
+  return !(since > Date.parse(archivedAt));
+}
+
+function archiveBtn(p) {
+  const btn = el("button", {
+    class: "archivebtn",
+    title: "archive — hide this project from the list (this browser only; nothing on disk changes)",
+    onclick: (e) => {
+      e.stopPropagation();
+      const warn = p.running
+        ? "\n\nCareful: it has " + p.running + " running dispatch" + (p.running === 1 ? "" : "es") + " right now."
+        : "";
+      if (confirm("Archive " + p.key + "?\n\nIt disappears from this project list in this browser only — nothing under ~/.xo is touched. It comes back on its own when it next has activity." + warn)) {
+        archiveProject(p.key);
+        refresh(true);
+      }
+    },
+  }, el("span", { html: '<svg width="13" height="13" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="3.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 6.5v6a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5v-6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.2 9h3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>', style: "display:inline-flex" }));
+  // The row/card around this button navigates on Enter; a focused button
+  // must confirm, not confirm-and-navigate.
+  btn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); };
+  return btn;
+}
+
+// ---- views ---------------------------------------------------------------
+
+async function viewProjects() {
+  const data = await api("/api/projects");
+  setCrumbs([{ label: "projects" }]);
+  document.title = "xo viewer";
+  const archived = archivedMap();
+  let resurfaced = false;
+  const projects = data.projects.filter(p => {
+    if (!(p.key in archived)) return true;
+    if (stillArchived(p, archived[p.key])) return false;
+    delete archived[p.key]; // new activity: unarchived for good
+    resurfaced = true;
+    return true;
+  });
+  if (resurfaced) saveArchive(archived);
+  const hiddenCount = data.projects.length - projects.length;
+  let runningTotal = 0, staleTotal = 0;
+  for (const p of projects) {
+    p._href = "#/p/" + p.key;
+    p._live = p.running > 0; // live projects are tinted, not just chipped
+    runningTotal += p.running; staleTotal += p.stale;
+  }
+  const nameOf = p => p.key.replace(/-[0-9a-f]{8}$/, "");
+  const problemCount = p => (p.counts.failed || 0) + (p.counts.orphaned || 0) + (p.counts.timeout || 0) + (p.stale || 0) + p.problems.length;
+  const activeRecently = p => p.days.some(n => n > 0) || p.running > 0;
+  const cols = [
+    { id: "key", label: "project", get: p => nameOf(p),
+      render: p => el("span", { class: "projcell", title: p.key },
+        el("a", { href: p._href, class: "pn" }, nameOf(p)),
+        el("span", { class: "pp" }, (p.last_turn && p.last_turn.work_dir) || p.key)) },
+    { id: "activity", label: "activity · 14d", get: p => p.days.reduce((a, b) => a + b, 0),
+      render: p => el("span", { class: "heatcell" }, heatStrip(p.days)) },
+    { id: "live", label: "health", get: p => p.running * 1000 + p.stale * 100 + problemCount(p),
+      render: p => {
+        const chips = [];
+        if (p.running) chips.push(el("span", { class: "hchip run" },
+          el("span", { class: "dot pulse", style: "background:var(--running)" }), p.running + " running",
+          ...(p.running_s != null ? [el("span", { class: "mono" }, " " + fmtDuration(p.running_s))] : [])));
+        if (p.stale) chips.push(el("span", { class: "hchip warn", title: "pending, but the dispatch is dead; run `xo status`" }, p.stale + " stale"));
+        const failed = (p.counts.failed || 0) + (p.counts.orphaned || 0);
+        if (failed) chips.push(el("span", { class: "hchip bad", title: [p.counts.failed ? p.counts.failed + " failed" : "", p.counts.orphaned ? p.counts.orphaned + " orphaned" : ""].filter(Boolean).join(", ") }, failed + " failed"));
+        if (p.counts.timeout) chips.push(el("span", { class: "hchip warn" }, p.counts.timeout + " timeout"));
+        if (p.problems.length) chips.push(el("span", { class: "hchip bad", title: "unreadable turn records; see below the table" }, p.problems.length + " unreadable"));
+        return chips.length ? el("span", { class: "healthcell" }, ...chips) : el("span", { class: "faint" }, "—");
+      } },
+    { id: "lastturn", label: "last turn", get: p => p.last_turn ? p.last_turn.kind : null,
+      render: p => {
+        const lt = p.last_turn;
+        if (!lt) return el("span", { class: "faint" }, "—");
+        const summary = lt.status === "pending" ? (lt.last_event || "") : (lt.response_head ? snippet(lt.response_head, 70) : "");
+        const link = el("a", { href: `#/p/${p.key}/t/${lt.id}`, class: "lastcell", title: modelTitle(lt), onclick: e => e.stopPropagation() },
+          modelAvatar(lt, "xs"), el("span", { class: "kindchip" }, lt.kind.replace(/_/g, " ")),
+          lt.status === "done" ? "" : statusCell(Object.assign({ _key: p.key }, lt)));
+        if (summary) link.append(el("span", { class: "tx" }, summary));
+        return link;
+      } },
+    { id: "turns", label: "turns", num: true, get: p => p.turn_count,
+      render: p => el("span", { class: "mono" }, String(p.turn_count)) },
+    { id: "in", label: "tokens in / out", num: true, get: p => p.input_tokens,
+      render: p => p.turn_count
+        ? el("span", Object.assign({ class: "tokcell" }, tokenTitle(p) ? { title: tokenTitle(p) } : {}), tokenBar(p.input_tokens),
+            el("span", { class: "mono", style: "color:var(--body)" },
+              fmtInput(p) + " / " + fmtTokens(p.output_tokens)))
+        : el("span", { class: "mono faint" }, "—") },
+    { id: "last", label: "last activity", get: p => activityOf(p),
+      render: p => el("span", { class: "muted", title: localTime(activityOf(p)) }, activityOf(p) ? age(activityOf(p)) : "—") },
+    { id: "arch", label: "", get: () => 0,
+      render: p => archiveBtn(p) },
+  ];
+  const withProblems = projects.filter(p => problemCount(p) > 0).length;
+  const recent = projects.filter(activeRecently).length;
+  const headBits = [el("h1", {}, "Projects")];
+  const chips = [el("span", { class: "statchip" }, projects.length + " projects")];
+  if (runningTotal) chips.push(el("span", { class: "statchip run" },
+    el("span", { class: "dot pulse", style: "background:var(--running);margin:0" }), runningTotal + " running"));
+  if (staleTotal) chips.push(el("span", { class: "statchip warn" }, staleTotal + " stale"));
+  const seg = el("div", { class: "fseg", role: "group", "aria-label": "Show" });
+  for (const [v, label, n] of [["all", "All", projects.length], ["recent", "Active · 14d", recent], ["problems", "Has problems", withProblems]]) {
+    const b = el("button", { type: "button", "aria-pressed": String(projectFilter.show === v) }, label, el("span", { class: "n" }, String(n)));
+    b.onclick = () => { projectFilter.show = v; refresh(true); };
+    seg.append(b);
+  }
+  const shown = projects.filter(p => projectFilter.show === "all" || (projectFilter.show === "recent" ? activeRecently(p) : problemCount(p) > 0));
+  const frag = document.createDocumentFragment();
+  frag.append(el("div", { class: "pagehead" }, ...headBits));
+  if (!narrowMq.matches) frag.append(el("div", { class: "thead2" }, ...chips, el("div", { class: "filters" }, seg)));
+  else frag.lastChild.append(...chips);
+  if (narrowMq.matches) {
+    const sorted = projects.slice().sort((a, b) =>
+      activityOf(b).localeCompare(activityOf(a)));
+    frag.append(el("div", { class: "feed" }, ...sorted.map(feedProjectCard)));
+  } else {
+    frag.append(sortable("projects", cols, shown));
+    if (!shown.length) frag.lastChild.querySelector("table").append(el("tr", { class: "nomatch" }, el("td", { colspan: String(cols.length) }, "No projects match this filter.")));
+    frag.append(el("p", { class: "footnote" }, "Token bars are log-scale — a 26k ping and a 3.3M review both stay visible."));
+  }
+  if (hiddenCount) {
+    frag.append(el("p", { class: "footnote" },
+      hiddenCount + " archived project" + (hiddenCount === 1 ? "" : "s") + " hidden until new activity (this browser only)."));
+  }
+  render(frag);
+  const problems = projects.flatMap(p => p.problems.map((x, i) =>
+    ({ key: p.key, index: i, text: x, label: p.key + ": " + x })));
+  const block = problems.length ? problemsBlock(problems) : null;
+  if (block) render(block, true);
+}
+
+async function viewProject(key) {
+  // Only the sidebar feed renders previews; the wide table must not pay
+  // for per-turn file reads it never shows (review 44 #6).
+  const data = await api("/api/projects/" + key + "/turns"
+    + (narrowMq.matches ? "?previews=1" : ""));
+  setCrumbs([{ label: "projects", href: "#/" }, { label: key, mono: true }]);
+  document.title = key + " · xo viewer";
+  for (const t of data.turns) {
+    t._href = `#/p/${key}/t/${t.id}`;
+    t._key = key;
+    t._live = t.status === "pending" && !t.stale;
+  }
+
+  const counts = {};
+  let running = 0, stale = 0, tin = 0, tout = 0, tfresh = 0, splits = 0, counted = 0;
+  for (const t of data.turns) {
+    counts[t.status] = (counts[t.status] || 0) + 1;
+    if (t.status === "pending") (t.stale ? stale++ : running++);
+    tin += t.input_tokens || 0; tout += t.output_tokens || 0;
+    // The aggregate fresh figure is shown only when EVERY turn with input
+    // tokens reports a split: a partial sum beside the whole total reads
+    // as "the rest was fresh" (same rule as project_summary server-side).
+    if (typeof t.input_tokens === "number") counted++;
+    const fresh = freshTokens(t);
+    if (fresh != null) { tfresh += fresh; splits++; }
+  }
+  if (splits !== counted) splits = 0;
+  const statBits = [el("span", { class: "statchip" }, data.turns.length + " turns")];
+  if (running) statBits.push(el("span", { class: "statchip run" },
+    el("span", { class: "dot pulse", style: "background:var(--running);margin:0" }), running + " running"));
+  if (stale) statBits.push(el("span", { class: "statchip warn" }, stale + " stale"));
+  for (const s of ["failed", "orphaned", "timeout"]) {
+    if (counts[s]) statBits.push(el("span", { class: "statchip " + (s === "timeout" ? "warn" : "bad") }, counts[s] + " " + s));
+  }
+  statBits.push(el("span", { class: "statchip tok", title: "tokens in / out across the project" },
+    fmtTokens(tin) + (splits ? " (" + fmtTokens(tfresh) + " fresh)" : "")
+    + " / " + fmtTokens(tout)));
+
+  // Filters: which turns, and whose. Kept per project for this page's life.
+  const filter = turnFilters[key] || (turnFilters[key] = { show: "all", brand: "all" });
+  const isProblem = t => (t.status === "pending" && t.stale) || ["failed", "orphaned", "timeout"].includes(t.status);
+  const brands = new Map();
+  for (const t of data.turns) { const b = modelInfo(t).brand; brands.set(b, (brands.get(b) || 0) + 1); }
+  const showSeg = el("div", { class: "fseg", role: "group", "aria-label": "Show" });
+  for (const [v, label, n] of [["all", "All", data.turns.length], ["running", "Running", running], ["problems", "Problems", data.turns.filter(isProblem).length]]) {
+    const b = el("button", { type: "button", "aria-pressed": String(filter.show === v) }, label, el("span", { class: "n" }, String(n)));
+    b.onclick = () => { filter.show = v; refresh(true); };
+    showSeg.append(b);
+  }
+  const brandSeg = el("div", { class: "fseg", role: "group", "aria-label": "Model family" });
+  if (brands.size > 1) {
+    const all = el("button", { type: "button", "aria-pressed": String(filter.brand === "all") }, "Everyone");
+    all.onclick = () => { filter.brand = "all"; refresh(true); };
+    brandSeg.append(all);
+    for (const [brand, n] of [...brands].sort((a, b) => b[1] - a[1])) {
+      const color = (FAMILIES.find(([, i]) => i.brand === brand) || [, { color: "var(--v-none)" }])[1].color;
+      const b = el("button", { type: "button", "aria-pressed": String(filter.brand === brand), title: brand }, avatarEl(brand, color, "xs"), brand, el("span", { class: "n" }, String(n)));
+      b.onclick = () => { filter.brand = brand; refresh(true); };
+      brandSeg.append(b);
+    }
+  }
+  const shown = data.turns.filter(t =>
+    (filter.show === "all" || (filter.show === "running" ? t._live : isProblem(t)))
+    && (filter.brand === "all" || modelInfo(t).brand === filter.brand));
+
+  const cols = [
+    { id: "id", label: "id", cls: "idcell", get: t => t.id,
+      render: t => el("a", { href: t._href, class: "mono" }, "#" + t.id) },
+    { id: "status", label: "status", get: t => (t.stale ? "stale" : t.status),
+      render: t => statusCell(t) },
+    { id: "agent", label: "agent · model", get: t => t.agent + "|" + (knownModel(t) || ""),
+      render: t => agentCell(t) },
+    { id: "kind", label: "kind", get: t => t.kind + (t.role || ""),
+      render: t => el("span", { class: "kindchip" }, t.kind.replace(/_/g, " ") + (t.role ? " · " + t.role : "")) },
+    { id: "re", label: "re", get: t => t.parent_id,
+      render: t => t.parent_id ? el("a", { class: "relink", href: `#/p/${key}/t/${t.parent_id}`, title: "Open the turn this follows",
+        onclick: e => e.stopPropagation() }, "↳ #" + t.parent_id) : "" },
+    { id: "tok", label: "tokens in / out", num: true, get: t => t.input_tokens,
+      render: t => t.input_tokens != null || t.output_tokens != null
+        ? el("span", Object.assign({ class: "tokcell" }, tokenTitle(t) ? { title: tokenTitle(t) } : {}),
+            tokenBar(t.input_tokens, (t.input_tokens || 0) < 1e5),
+            el("span", { class: "mono", style: "color:var(--body)" },
+              fmtInput(t) + " / " + fmtTokens(t.output_tokens)))
+        : el("span", { class: "mono faint" }, "— / —") },
+    { id: "dur", label: "took", num: true, get: t => t.duration_s,
+      render: t => el("span", { class: "mono " + (t.status === "pending" && !t.stale ? "s-pending" : "muted") },
+        fmtDuration(t.duration_s)) },
+    { id: "activity", label: "activity", get: t => activityOf(t),
+      render: t => el("span", { class: "muted", title: "started " + localTime(t.ts) + (activityOf(t) && activityOf(t) !== t.ts ? "\nlast activity " + localTime(activityOf(t)) : "") },
+        activityOf(t) ? age(activityOf(t)) : "—") },
+  ];
+  const frag = document.createDocumentFragment();
+  const head = el("div", { class: "pagehead" }, el("h1", { class: "mono-h1" }, key));
+  frag.append(head);
+  if (!narrowMq.matches) frag.append(el("div", { class: "thead2" }, ...statBits,
+    el("div", { class: "filters" }, showSeg, brands.size > 1 ? brandSeg : "")));
+  else head.append(...statBits);
+  if (narrowMq.matches) {
+    // Sidebar feed: always last-activity-first — the monitor must never
+    // lose the turn that just did something to a leftover sort. Grouped by
+    // day (of creation); the most recently active turn renders expanded.
+    const sorted = data.turns.slice().sort((a, b) =>
+      activityOf(b).localeCompare(activityOf(a)) || b.id - a.id);
+    const byId = new Map(data.turns.map(t => [t.id, t]));
+    const chainResponse = t => { // nearest ancestor with a response
+      let cur = t, hops = 0;
+      while (cur && cur.parent_id != null && hops++ < 20) {
+        cur = byId.get(cur.parent_id);
+        if (cur && cur.response_head) return cur;
+      }
+      return null;
+    };
+    const feed = el("div", { class: "feed" });
+    let lastLabel = null;
+    sorted.forEach((t, i) => {
+      const label = dayLabel(t.ts);
+      if (label !== lastLabel) {
+        feed.append(el("div", { class: "feedgroup" }, label));
+        lastLabel = label;
+      }
+      feed.append(feedCard(t, i === 0, i === 0 && !t.response_head ? chainResponse(t) : null));
+    });
+    frag.append(feed);
+  } else {
+    if (sorts.turns.col !== DEFAULT_SORT.turns.col || sorts.turns.dir !== DEFAULT_SORT.turns.dir) {
+      head.append(el("a", {
+        href: "#", class: "resetsort",
+        onclick: (e) => { e.preventDefault(); sorts.turns = { ...DEFAULT_SORT.turns }; refresh(true); },
+      }, "↺ newest first"));
+    }
+    frag.append(sortable("turns", cols, shown, (t, span) => {
+      if (t.status === "pending" && !t.stale && t.last_event) {
+        return el("tr", { class: "subrow" },
+          el("td", { colspan: String(span) }, "last event · " + t.last_event));
+      }
+      if (t.error && !isDismissed(errKey(t))) {
+        return el("tr", { class: "subrow " + errTone(t) },
+          el("td", { colspan: String(span), title: t.error }, el("span", { class: "elabel" }, "error"), t.error,
+            fixControls(key, { turn: t.id }, errKey(t))));
+      }
+      return null;
+    }));
+    if (!shown.length) frag.lastChild.querySelector("table").append(el("tr", { class: "nomatch" }, el("td", { colspan: String(cols.length) }, "No turns match these filters.")));
+    frag.append(el("p", { class: "footnote" },
+      "done is quiet on purpose — only exceptional states carry color."));
+  }
+  render(frag);
+  const block = data.problems.length
+    ? problemsBlock(data.problems.map((x, i) => ({ key, index: i, text: x, label: x })))
+    : null;
+  if (block) render(block, true);
+}
+
+// ---- turn view: the thread as a conversation ----------------------------
+
+const TV_PANES_KEY = "xo-turn-panes";
+let tvPanes = { left: true, right: true };
+try { tvPanes = { ...tvPanes, ...JSON.parse(localStorage.getItem(TV_PANES_KEY) || "{}") }; } catch (e) {}
+const KIND_LABEL = k => String(k || "").replace(/_/g, " ");
+const SVG = (d, extra = "") => { const w = document.createElement("span"); w.innerHTML = `<svg viewBox="0 0 16 16" ${extra}>${d}</svg>`; return w.firstChild; };
+
+function tvToast(text) {
+  const t = el("div", { class: "tv-toast", role: "status" }, text);
+  document.body.append(t); setTimeout(() => t.remove(), 2600);
+}
+function threadOf(turns, id) {
+  // The whole conversation the turn belongs to: up to its root, then every
+  // descendant in id order. Siblings past the first are branches.
+  const byId = new Map(turns.map(t => [t.id, t]));
+  let root = byId.get(id);
+  for (let i = 0; root && root.parent_id != null && byId.has(root.parent_id) && i < 60; i++) root = byId.get(root.parent_id);
+  const kids = new Map();
+  for (const t of turns) if (t.parent_id != null) { if (!kids.has(t.parent_id)) kids.set(t.parent_id, []); kids.get(t.parent_id).push(t); }
+  for (const list of kids.values()) list.sort((a, b) => a.id - b.id);
+  const out = [];
+  const walk = (t, depth) => {
+    if (out.length >= 40) return;
+    out.push({ turn: t, depth });
+    const children = kids.get(t.id) || [];
+    children.forEach((c, i) => walk(c, depth + (i > 0 ? 1 : 0)));
+  };
+  if (root) walk(root, 0);
+  if (!out.some(x => x.turn.id === id) && byId.has(id)) out.push({ turn: byId.get(id), depth: 0 });
+  return out;
+}
+function threadTitle(first) {
+  const text = (first && first.prompt && first.prompt.text) || "";
+  const body = first && first.role ? (text.split(/\r?\n---\r?\n/)[1] || text) : text;
+  const heading = body.match(/^#{1,3}\s+(.+)$/m);
+  const line = heading ? heading[1] : (body.split(/\r?\n/).find(l => l.trim()) || "");
+  const clean = line.replace(/[`*_]/g, "").trim();
+  return clean.length > 90 ? clean.slice(0, 88) + "…" : clean || ("#" + first.id);
+}
+function bubbleBody(blob, clamp) {
+  const wrap = el("div", { class: "tv-bubble" + (clamp ? " tv-clamp" : "") });
+  const md = el("div", { class: "md", html: mdToHtml(blob.text) });
+  wrap.append(md);
+  if (blob.truncated) wrap.append(el("div", { class: "faint", style: "font-size:11.5px;margin-top:6px" }, "(truncated)"));
+  if (clamp) {
+    const lines = blob.text.split(/\r?\n/).length;
+    const more = el("button", { type: "button", class: "tv-more" }, "› Show all · " + lines + " lines");
+    more.onclick = () => { wrap.classList.remove("tv-clamp"); more.remove(); };
+    wrap.append(more);
+  }
+  return wrap;
+}
+function tvAttachments(key, t) {
+  const foot = [], bodies = el("div", { class: "tv-attbody" });
+  const toggle = (chip, build) => {
+    chip.onclick = async () => {
+      const open = chip.getAttribute("aria-expanded") === "true";
+      chip.setAttribute("aria-expanded", String(!open));
+      bodies.replaceChildren();
+      for (const c of chip.parentNode.querySelectorAll(".tv-att")) if (c !== chip) c.setAttribute("aria-expanded", "false");
+      if (!open) bodies.append(await build());
+    };
+  };
+  if (t.diff && t.diff.text) {
+    const adds = (t.diff.text.match(/^\+(?!\+\+)/gm) || []).length, dels = (t.diff.text.match(/^-(?!--)/gm) || []).length;
+    const chip = el("button", { type: "button", class: "tv-att", "aria-expanded": "false" }, "diff ", el("span", { class: "a" }, "+" + adds), " ", el("span", { class: "d" }, "−" + dels));
+    toggle(chip, async () => el("pre", { class: "diffview", html: diffToHtml(t.diff.text) }));
+    foot.push(chip);
+  }
+  if (t.status !== "pending") {
+    const chip = el("button", { type: "button", class: "tv-att", "aria-expanded": "false" }, "events");
+    toggle(chip, async () => {
+      const box = el("div", { class: "events" });
+      try {
+        const data = await api(`/api/projects/${key}/turns/${t.id}/events?offset=0`);
+        if (!data.lines.length) box.append(el("span", { class: "faint" }, "no events recorded"));
+        else renderEventRows(box, collapseEvents(data.lines));
+      } catch (e) { box.append(el("span", { class: "faint" }, "events unavailable")); }
+      return box;
+    });
+    foot.push(chip);
+  }
+  return [foot, bodies];
+}
+function tvTurn(key, t, focus) {
+  const frag = document.createDocumentFragment();
+  const info = modelInfo(t);
+  const color = info.color;
+  const bits = [KIND_LABEL(t.kind) + (t.role ? " · " + t.role : ""), (CLI_INFO[t.agent] ? t.agent : t.agent) + (t.sandbox ? " · " + t.sandbox : "")];
+  if (t.parent_id != null) bits.push("re #" + t.parent_id);
+  frag.append(el("div", { class: "tv-mark", id: "turn-" + t.id },
+    el("a", { href: `#/p/${key}/t/${t.id}` }, "#" + t.id), el("span", { class: "k" }, bits[0]), el("span", {}, bits.slice(1).join(" · "))));
+
+  const block = el("div", { class: "tv-block" + (focus ? " focus" : "") });
+  frag.append(block);
+  // The prompt: sent by whoever wrote it (usually the orchestrating model).
+  if (t.prompt) {
+    const author = t.author || "";
+    const sent = el("div", { class: "tv-msg sent", style: "--c:var(--accent)" },
+      author ? authorAvatar(author) : avatarEl("You", "var(--accent)"),
+      el("div", { class: "col" },
+        el("div", { class: "tv-mh" },
+          el("span", { class: "nm" }, author ? prettyName(author).label : "Prompt"),
+          el("span", { class: "tv-role", style: "--c:" + (author ? prettyName(author).color : "var(--accent)") }, "prompt"),
+          el("time", { title: localTime(t.ts) }, clockOf(t.ts))),
+        // Long prompts always start collapsed: on a failed turn the error
+        // below matters more than a 300 KB review request.
+        bubbleBody(t.prompt, t.prompt.text.split(/\r?\n/).length > 14)));
+    block.append(sent);
+  }
+
+  // The answer.
+  const isRunning = t.status === "pending" && !t.stale;
+  const head = el("div", { class: "tv-mh" },
+    el("span", { class: "nm" }, modelLabel(t)),
+    el("span", { class: "tv-role" }, KIND_LABEL(t.kind)),
+    isRunning
+      ? el("span", { class: "tv-st pending" }, "running · ", el("span", { id: "elapsed-" + t.id }, fmtDuration(t.duration_s)))
+      : el("span", { class: "tv-st " + (t.stale ? "stale" : t.status) }, t.stale ? "stale" : t.status),
+    t.duration_s != null || t.last_activity_ts ? el("time", { title: localTime(t.last_activity_ts || t.ts) }, clockOf(t.last_activity_ts || t.ts)) : "");
+  const col = el("div", { class: "col" }, head);
+  if (isRunning) {
+    const box = el("div", { class: "events", id: "events-" + t.id });
+    col.append(el("div", { class: "tv-bubble" }, el("div", { class: "faint", style: "font-size:12px;margin-bottom:6px" }, "live events · polling every 2s"), box));
+    eventState = { key, id: t.id, offset: 0, box, ts: t.ts, lines: [] };
+  } else if (t.response && t.response.text) {
+    col.append(bubbleBody(t.response, !focus));
+  } else {
+    col.append(el("div", { class: "tv-bubble faint" }, "(no response)"));
+  }
+  const [chips, bodies] = tvAttachments(key, t);
+  const foot = el("div", { class: "tv-foot" });
+  if (t.input_tokens != null || t.output_tokens != null)
+    foot.append(el("span", Object.assign({ class: "tok" }, tokenTitle(t) ? { title: tokenTitle(t) } : {}), fmtInput(t) + " in · " + fmtTokens(t.output_tokens) + " out"));
+  if (t.duration_s != null && !isRunning) foot.append(el("span", {}, "·"), el("span", {}, fmtDuration(t.duration_s)));
+  for (const c of chips) foot.append(c);
+  col.append(foot, bodies);
+  block.append(el("div", { class: "tv-msg" + (focus ? " focus" : ""), style: "--c:" + color }, modelAvatar(t), col));
+  if (t.error && !isDismissed(errKey(t))) {
+    block.append(el("div", { class: "tv-sys " + (errTone(t) === "warn" ? "warn" : "bad") },
+      el("span", {}, "error · " + t.error, fixControls(key, { turn: t.id }, errKey(t)))));
+  }
+  return frag;
+}
+function clockOf(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(" ", "").toLowerCase();
+}
+function dayOf(ts) {
+  const d = new Date(ts); if (isNaN(d)) return "";
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - day) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+function fmtBytes(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+function tvRecord(key, t) {
+  const pane = el("div", { class: "tv-scroll" });
+  const info = modelInfo(t);
+  const kv = (pairs) => {
+    const dl = el("dl", { class: "tv-kv" });
+    for (const [k, v, mono] of pairs) if (v != null && v !== "") dl.append(el("dt", {}, k), el("dd", mono ? { class: "mono" } : {}, v));
+    return dl;
+  };
+  const kindVal = el("span", {}, KIND_LABEL(t.kind) + (t.role ? " · " + t.role : ""));
+  if (t.parent_id != null) kindVal.append(" · re ", el("a", { href: `#/p/${key}/t/${t.parent_id}` }, "#" + t.parent_id));
+  pane.append(el("div", { class: "tv-sec" }, kv([
+    ["Agent", t.agent + (t.agent_version ? " " + t.agent_version : "")],
+    ["Model", (info.model || "default") + (info.effort ? " · " + info.effort : "")],
+    ["Kind", kindVal],
+    ["Sandbox", [t.sandbox, t.profile ? "profile " + t.profile : ""].filter(Boolean).join(" · ")],
+    ["Prompt by", t.author || ""],
+    ["Started", localTime(t.ts)],
+    ["Took", [t.duration_s != null ? fmtDuration(t.duration_s) : "", t.exit_code != null ? "exit " + t.exit_code : ""].filter(Boolean).join(" · ")],
+  ])));
+  const input = t.input_tokens || 0, cached = t.cached_input_tokens || 0, out = t.output_tokens || 0;
+  if (input || out) {
+    const fresh = Math.max(0, input - cached), total = input + out;
+    const pct = n => (100 * n / Math.max(1, total)).toFixed(2) + "%";
+    pane.append(el("div", { class: "tv-sec" },
+      el("div", { class: "tv-sh" }, el("span", { class: "tv-pt" }, "Tokens"), el("span", { style: "flex:1" }), el("span", { class: "tv-count" }, fmtTokens(total))),
+      el("div", { class: "tv-meter" }, el("i", { style: `width:${pct(cached)};background:var(--ramp2)` }), el("i", { style: `width:${pct(fresh)};background:var(--muted)` }), el("i", { style: `width:${pct(out)};background:${info.color}` })),
+      el("div", { class: "tv-legend" },
+        el("span", {}, el("i", { style: "background:var(--ramp2)" }), "cached ", el("b", {}, fmtTokens(cached))),
+        el("span", {}, el("i", { style: "background:var(--muted)" }), "fresh ", el("b", {}, fmtTokens(fresh))),
+        el("span", {}, el("i", { style: "background:" + info.color }), "out ", el("b", {}, fmtTokens(out))))));
+  }
+  pane.append(el("div", { class: "tv-sec" },
+    el("div", { class: "tv-sh" }, el("span", { class: "tv-pt" }, "Workspace")),
+    kv([["Folder", t.work_dir, true], ["Branch", t.branch ? t.branch + (t.sha ? " @ " + t.sha.slice(0, 7) : "") : "", true],
+        ["Session", t.session_id, true], ["Turn dir", t.turn_dir, true]])));
+  const files = t.files || [];
+  const reveal = el("button", { type: "button", class: "tv-btn", title: "Open this turn's folder in Explorer" }, SVG('<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>'), "Open");
+  reveal.onclick = () => revealTurn(key, t.id);
+  pane.append(el("div", { class: "tv-sec" },
+    el("div", { class: "tv-sh" }, el("span", { class: "tv-pt" }, "Files"), el("span", { class: "tv-count" }, String(files.length)), el("span", { style: "flex:1" }), reveal),
+    el("div", { class: "tv-files" }, ...files.map(f => el("div", {}, el("span", {}, f.name), el("span", {}, fmtBytes(f.bytes)))))));
+  return pane;
+}
+async function revealTurn(key, id) {
+  try {
+    const res = await fetch("/api/reveal", { method: "POST",
+      headers: { "Content-Type": "application/json", [FIX_TOKEN_HEADER]: fixToken() },
+      body: JSON.stringify({ project: key, turn: id }) });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data.error === "token refused") { location.reload(); return; }
+    tvToast(res.ok ? "Opened the turn folder" : data.error || "Couldn't open the folder");
+  } catch (e) { tvToast("Couldn't open the folder"); }
+}
+function threadAsContext(key, title, details) {
+  const parts = [`# Thread: ${title}`, `Project ${key}, ${details.length} turn${details.length === 1 ? "" : "s"}, recorded by xo.`, ""];
+  for (const t of details) {
+    parts.push(`## #${t.id} · ${KIND_LABEL(t.kind)} · ${modelLabel(t)} (${t.agent})${t.parent_id != null ? " · re #" + t.parent_id : ""} · ${t.status}`, "");
+    if (t.prompt) parts.push(`### Prompt${t.author ? " (by " + t.author + ")" : ""}`, "", t.prompt.text.trim(), "");
+    if (t.response && t.response.text) parts.push("### Response", "", t.response.text.trim(), "");
+    if (t.error) parts.push(`### Error`, "", t.error, "");
+  }
+  return parts.join("\n");
+}
+function applyTvPanes(main) {
+  main.classList.toggle("no-left", !tvPanes.left);
+  main.classList.toggle("no-right", !tvPanes.right);
+  for (const b of document.querySelectorAll(".tv-panes button")) b.setAttribute("aria-pressed", String(!!tvPanes[b.dataset.pane]));
+}
+
+async function viewTurn(key, id) {
+  const list = await api("/api/projects/" + key + "/turns");
+  for (const t of list.turns) t._key = key;
+  const target = list.turns.find(t => t.id === id);
+  setCrumbs([{ label: "projects", href: "#/" }, { label: key, href: "#/p/" + key, mono: true },
+    { label: "#" + id, mono: true }]);
+  document.title = "#" + id + " · " + key + " · xo viewer";
+  if (!target) { render(el("p", {}, "no turn #" + id)); return; }
+
+  const thread = threadOf(list.turns, id);
+  const details = await Promise.all(thread.map(async ({ turn }) => {
+    const d = await api(`/api/projects/${key}/turns/${turn.id}`);
+    d._key = key; return d;
+  }));
+  const focus = details.find(d => d.id === id) || details[0];
+  const title = threadTitle(details[0]);
+
+  // Bar: who took part, what it is, and the actions.
+  const seenWho = new Set(), stack = el("div", { class: "tv-stack" });
+  for (const d of details) {
+    for (const [who, make] of [[d.author ? prettyName(d.author).label : "", () => authorAvatar(d.author, "")], [modelLabel(d), () => modelAvatar(d, "")]]) {
+      if (who && !seenWho.has(who)) { seenWho.add(who); stack.append(make()); }
+    }
+  }
+  const copy = el("button", { type: "button", class: "tv-btn", title: "Copy every prompt and response in this thread as markdown" },
+    SVG('<path d="M5 3.5h8v9H5z M3 5.5v8h8"/>'), "Copy as context");
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(threadAsContext(key, title, details)); tvToast("Thread copied as markdown"); }
+    catch (e) { tvToast("Copy failed"); }
+  };
+  const folder = el("button", { type: "button", class: "tv-btn", title: "Open turn #" + id + "'s folder in Explorer" },
+    SVG('<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>'), "Turn folder");
+  folder.onclick = () => revealTurn(key, id);
+  const panes = el("div", { class: "tv-panes", role: "group", "aria-label": "Panels" },
+    el("button", { type: "button", "data-pane": "left", title: "Thread" }, SVG('<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6 2.5v11"/>')),
+    el("button", { type: "button", "data-pane": "right", title: "Turn record" }, SVG('<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M10 2.5v11"/>')));
+  const turns = details.length;
+  const bar = el("div", { class: "tv-bar" }, stack, el("h1", { title }, title),
+    el("span", { class: "tv-chip" }, turns === 1 ? "1 turn" : turns + " turns"),
+    focus.branch ? el("span", { class: "tv-chip mono" }, focus.branch + (focus.sha ? " @ " + focus.sha.slice(0, 7) : "")) : "",
+    el("div", { class: "right" }, folder, copy, el("span", { class: "tv-vsep" }), panes));
+
+  // Left: the thread, one row per turn.
+  const outline = el("div", { class: "tv-outline" });
+  thread.forEach(({ turn, depth }, i) => {
+    const d = details[i];
+    if (i > 0 && depth === thread[i - 1].depth) outline.append(el("div", { class: "tv-oline", style: `margin-left:${30 + depth * 18}px` }));
+    const status = d.status === "pending" ? (d.stale ? el("span", { class: "bad" }, "stale") : el("span", { class: "run" }, "running"))
+      : d.status === "done" ? (d.duration_s != null ? fmtDuration(d.duration_s) : "done")
+      : el("span", { class: errTone(d) === "warn" ? "warn" : "bad" }, d.status);
+    outline.append(el("a", { class: "tv-ot" + (d.id === id ? " focus" : ""), href: `#/p/${key}/t/${d.id}`, style: `--c:${modelInfo(d).color};margin-left:${depth * 18}px` },
+      modelAvatar(d, "sm"),
+      el("div", {}, el("div", { class: "n" }, modelLabel(d)), el("div", { class: "s" }, KIND_LABEL(d.kind) + " · ", status)),
+      el("span", { class: "id" }, "#" + d.id)));
+  });
+  const totIn = details.reduce((a, d) => a + (d.input_tokens || 0), 0), totOut = details.reduce((a, d) => a + (d.output_tokens || 0), 0);
+  const totS = details.reduce((a, d) => a + (d.duration_s || 0), 0);
+  const left = el("aside", { class: "tv-pane tv-left" },
+    el("div", { class: "tv-ph" }, el("span", { class: "tv-pt" }, "Thread"), el("span", { class: "tv-count" }, String(turns))),
+    el("div", { class: "tv-scroll", style: "flex:1" }, outline),
+    el("div", { class: "tv-note" }, "Each turn is a fresh session; follow-ups carry context by prompt (", el("b", {}, "--trail"), ", ", el("b", {}, "ctx"), "). ",
+      el("br"), el("b", {}, fmtTokens(totIn)), " in · ", el("b", {}, fmtTokens(totOut)), " out · ", el("b", {}, fmtDuration(totS))));
+
+  // Center: the conversation.
+  const feed = el("main", { class: "tv-feed tv-scroll" });
+  let day = "";
+  for (const d of details) {
+    const dname = dayOf(d.ts);
+    if (dname !== day) { feed.append(el("div", { class: "tv-day" }, dname)); day = dname; }
+    feed.append(tvTurn(key, d, d.id === id));
+  }
+
+  const right = el("aside", { class: "tv-pane tv-right" },
+    el("div", { class: "tv-ph" }, el("span", { class: "tv-pt" }, "Turn #" + focus.id), el("span", { style: "flex:1" }),
+      el("span", { class: "tv-st " + (focus.stale ? "stale" : focus.status) }, focus.stale ? "stale" : focus.status)),
+    tvRecord(key, focus));
+
+  const main = el("div", { class: "tv-main" }, left, el("div", { class: "tv-split-l" }), feed, el("div", { class: "tv-split-r" }), right);
+  render(el("div", { class: "tv" }, bar, main));
+  if ((location.hash || "#/") !== routeHash) return;
+  document.body.classList.add("turn-mode");
+  applyTvPanes(main);
+  panes.onclick = e => {
+    const b = e.target.closest("[data-pane]"); if (!b) return;
+    tvPanes[b.dataset.pane] = !tvPanes[b.dataset.pane];
+    try { localStorage.setItem(TV_PANES_KEY, JSON.stringify(tvPanes)); } catch (err) {}
+    applyTvPanes(main);
+  };
+  // Open on the turn that was asked for.
+  const anchor = document.getElementById("turn-" + id);
+  if (anchor && details.length > 1) anchor.scrollIntoView({ block: "start" });
+}
+
+function snippet(text, max = 90) {
+  const plain = text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/^[#>\s|*+-]+/gm, " ")
+    .replace(/[*_`|]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!plain) return "";
+  return plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, "") + "…" : plain;
+}
+
+function promptPreviewText(t) {
+  // A role dispatch prepends the role preamble then "---" then the actual
+  // request; the preview should show the request, not the boilerplate.
+  let text = t.prompt.text;
+  if (t.role) {
+    const m = text.match(/\r?\n---\r?\n/); // CRLF on Windows-written files
+    if (m) text = text.slice(m.index + m[0].length);
+  }
+  // The collapsed summary clamps to 3 lines; 280 chars fills them.
+  return snippet(text, 280);
+}
+
+function mdSection(label, blob, collapsed, badge, preview) {
+  if (!blob) return el("p", { class: "faint" }, "(no " + label + ")");
+  const note = blob.truncated ? el("span", { class: "note" }, "(truncated)") : "";
+  return el("details", Object.assign({ class: "section sec-" + label }, collapsed ? {} : { open: "" }),
+    el("summary", {}, label, ...(badge ? [badge] : []),
+      ...(preview ? [el("span", { class: "preview" }, preview)] : []), note),
+    el("div", { class: "sec-body" }, el("div", { class: "md", html: mdToHtml(blob.text) })));
+}
+
+function diffSection(blob) {
+  const note = blob.truncated ? el("span", { class: "note" }, "(truncated)") : "";
+  const adds = (blob.text.match(/^\+(?!\+\+)/gm) || []).length;
+  const dels = (blob.text.match(/^-(?!--)/gm) || []).length;
+  return el("details", { class: "section sec-diff" },
+    el("summary", {}, "diff",
+      el("span", { class: "note" },
+        el("span", { style: "color:var(--add)" }, "+" + adds), " ",
+        el("span", { style: "color:var(--del)" }, "−" + dels)),
+      note),
+    el("div", { class: "sec-body" }, el("pre", { class: "diffview", html: diffToHtml(blob.text) })));
+}
+
+// entries: [{key, index, text, label}] -- one per unreadable turn, with
+// the project key and the index into that project's problems list (what
+// /api/fix takes). Dismissed entries are dropped; null when none remain.
+function problemsBlock(entries) {
+  const shown = entries.filter(x => !isDismissed(problemKey(x.key, x.text)));
+  if (!shown.length) return null;
+  return el("div", { class: "problems" }, "unreadable turns:",
+    ...shown.map(x => el("div", { class: "pline" }, x.label,
+      fixControls(x.key, { problem: x.index }, problemKey(x.key, x.text)))));
+}
+
+// ---- plumbing ------------------------------------------------------------
+
+let routeHash = null;  // the hash the current refresh() is drawing for
+function render(node, append = false) {
+  // A slow view that finishes after the user moved on must not paint over
+  // the page they moved to.
+  if (routeHash !== null && (location.hash || "#/") !== routeHash) return;
+  document.body.classList.remove("room-mode", "turn-mode");
+  if (!append) $main.replaceChildren(node);
+  else $main.append(node);
+}
+
+async function pollEvents() {
+  if (!eventState) return;
+  const { key, id, offset, box, ts } = eventState;
+  // The turn page renders once per navigation, so the header's elapsed
+  // must tick from here (review 44 #7) — client-side, from the turn's ts.
+  const elapsed = document.getElementById("elapsed-" + id);
+  if (elapsed && ts) {
+    elapsed.textContent = fmtDuration(Math.max(0, Math.round((Date.now() - Date.parse(ts)) / 1000)));
+  }
+  try {
+    const data = await api(`/api/projects/${key}/turns/${id}/events?offset=${offset}`);
+    // The server restarts from byte 0 when raw.jsonl shrank (the waiter
+    // prunes heartbeats once the agent exits); those lines are a replay of
+    // the whole pruned file, not new events, so they replace the array --
+    // even an EMPTY replay (a file that was nothing but prunable events),
+    // which must clear the box rather than leave stale rows to be appended
+    // to (review B). The box is always rendered from the array.
+    // A replay is a stream that went BACKWARDS. Equal offsets with no
+    // lines is the ordinary quiet poll and must not touch the array (an
+    // earlier form of this test, `<=`, wiped the box on every idle poll
+    // -- caught live on turn 15); equal offsets WITH lines can only be a
+    // restart from 0 whose pruned file happens to be exactly this long.
+    const replay = data.offset < offset || (data.offset === offset && data.lines.length > 0);
+    if (replay) eventState.lines = data.lines.slice();
+    else if (data.lines.length) eventState.lines = eventState.lines.concat(data.lines);
+    if (replay || data.lines.length) {
+      renderEventRows(box, collapseEvents(eventState.lines));
+      box.scrollTop = box.scrollHeight;
+    }
+    eventState.offset = data.offset;
+    if (data.status !== "pending") { eventState = null; lastTurnHash = null; refresh(); }
+  } catch (e) { /* transient; next poll retries */ }
+}
+
+function saveTabs() { try { localStorage.setItem(TABS_KEY, JSON.stringify(roomTabs)); } catch (e) {} }
+const roomsIndex = new Map();      // name -> the /api/crew row (title, lifecycle, service)
+let roomsFetchedAt = 0, roomsSig = "";
+let crewAvailable = true;          // false in a tree without alpha/room: no Rooms tab
+async function refreshRoomsIndex(force = false) {
+  if (!force && Date.now() - roomsFetchedAt < 5000) return;
+  roomsFetchedAt = Date.now();
+  try {
+    const data = await api("/api/crew");
+    crewAvailable = data.available !== false;
+    const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+    roomsIndex.clear();
+    for (const r of rooms) { const name = typeof r === "string" ? r : r.name || r.id; if (name) roomsIndex.set(name, r); }
+    roomsSig = JSON.stringify(rooms);
+  } catch (e) { /* the crew companion may be mid-restart */ }
+}
+function roomTitle(name) {
+  const r = roomsIndex.get(name);
+  return (r && (r.title || r.identity?.title)) || name;
+}
+function roomDot(name) {
+  const r = roomsIndex.get(name);
+  if (!r) return "";
+  const svc = r.service?.status || r.service_status || "unknown", lc = r.lifecycle || "";
+  if (svc === "healthy") return lc === "paused" ? "warn" : "ok";
+  if (svc === "starting") return "warn";
+  if (["ended", "complete", "unassigned"].includes(lc)) return "";
+  return svc === "stopped" ? "warn" : "bad";
+}
+function roomFrame(name) { return document.querySelector(`#rooms-host iframe[data-room="${CSS.escape(name)}"]`); }
+function openRoom(name) {
+  if (!roomTabs.includes(name)) { roomTabs.push(name); saveTabs(); }
+  location.hash = "#/crew/" + encodeURIComponent(name);
+}
+function closeRoom(name) {
+  roomTabs = roomTabs.filter(x => x !== name); saveTabs();
+  roomFrame(name)?.remove();
+  if (location.hash === "#/crew/" + encodeURIComponent(name)) location.hash = "#/rooms";
+  else drawNav(true);
+}
+let navSig = "";
+function drawNav(force = false) {
+  const current = location.hash || "#/";
+  const sig = JSON.stringify([current, crewAvailable, roomTabs, roomTabs.map(n => [roomTitle(n), roomDot(n)])]);
+  // Rebuilt only when something it shows changed: a 2s rebuild steals
+  // keyboard focus and swallows clicks that straddle it.
+  if (!force && sig === navSig) return;
+  navSig = sig;
+  $nav.replaceChildren();
+  const ledgerActive = current === "#/" || current.startsWith("#/p/");
+  $nav.append(el("a", { href: "#/", class: "tab" + (ledgerActive ? " active" : "") }, "Ledger"));
+  if (!crewAvailable) return;
+  $nav.append(el("a", { href: "#/rooms", class: "tab" + (current === "#/rooms" ? " active" : "") }, "Rooms"));
+  for (const name of roomTabs) {
+    const hash = "#/crew/" + encodeURIComponent(name);
+    const tab = el("a", { href: hash, class: "tab room" + (current === hash ? " active" : ""), title: roomTitle(name) });
+    const dot = roomDot(name);
+    tab.append(el("span", { class: "sdot" + (dot ? " " + dot : "") }), el("span", { class: "name" }, roomTitle(name)));
+    const close = el("button", { type: "button", class: "x", title: "Close " + roomTitle(name) + " tab", "aria-label": "Close " + roomTitle(name) + " tab" }, "×");
+    close.onclick = e => { e.preventDefault(); e.stopPropagation(); closeRoom(name); };
+    tab.append(close); $nav.append(tab);
+  }
+}
+async function crewPost(path, body) {
+  const res = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json", "X-XO-Crew-Token":crewToken}, body:JSON.stringify(body)});
+  const data = await res.json();
+  if (res.status === 403 && data.error === "token refused") { location.reload(); throw new Error("The viewer restarted; reloading."); }
+  if (!res.ok || data.status === "rejected") throw new Error(data.reason || data.error || "request refused");
+  return data;
+}
+function commandId() { return crypto.randomUUID().replace(/-/g, ""); }
+async function roomAction(name, type) {
+  await crewPost("/api/crew/" + encodeURIComponent(name) + "/control", {id:commandId(), actor:"human", type, args:{}});
+  await refreshRoomsIndex(true);
+  await viewRooms(true);
+}
+async function pollRoomNavigation() {
+  try {
+    const event = await api("/api/crew/navigation");
+    if (typeof event.epoch !== "string" || !Number.isSafeInteger(event.seq)) return;
+    // A fresh window adopts the server's position without acting on it:
+    // otherwise every new window jumps to whichever room was opened last.
+    const fresh = lastNavigation.epoch === null;
+    if (fresh || event.epoch !== lastNavigation.epoch || event.seq > lastNavigation.seq) {
+      lastNavigation = {epoch:event.epoch, seq:event.seq};
+      try { sessionStorage.setItem("xo-room-navigation", JSON.stringify(lastNavigation)); } catch (e) {}
+      if (fresh || !event.name) return;
+      openRoom(event.name);
+    }
+  } catch (e) { /* room companion may be unavailable during an upgrade */ }
+}
+const CONFIRM_ROOM = {
+  end: "End this session?\n\nShifts already running finish on their own, nobody new is woken, and the daemon stops. Nothing is lost: start again any time.",
+  reopen: "Reopen this crew for new work?",
+};
+let roomsViewSig = "";
+async function viewRooms(force = false) {
+  await refreshRoomsIndex(force || roomsViewSig === "");
+  const sig = roomsSig;
+  if (!force && sig === roomsViewSig && $main.querySelector(".rooms-table") && !document.body.classList.contains("room-mode")) { $crumbs.textContent = ""; return; }
+  roomsViewSig = sig;
+  const rooms = [...roomsIndex.values()];
+  const outer = el("section", {class:"narrow rooms-table"});
+  const name = el("input", {type:"text", placeholder:"new crew name", "aria-label":"New crew name", maxlength:"64", spellcheck:"false"});
+  const create = el("button", {type:"button", class:"xbtn primary"}, "New crew");
+  const err = el("span", {class:"err"});
+  const doCreate = async () => {
+    const value = name.value.trim();
+    if (!value) { name.focus(); return; }
+    if (!/^[A-Za-z0-9][\w.-]{0,63}$/.test(value)) { err.textContent = "Letters, numbers, dot, dash or underscore; up to 64."; return; }
+    create.disabled = true;
+    try { await crewPost("/api/crew/create", {name:value, id:commandId()}); await refreshRoomsIndex(true); openRoom(value); }
+    catch (e) { err.textContent = e.message; }
+    finally { create.disabled = false; }
+  };
+  create.onclick = doCreate;
+  name.onkeydown = e => { if (e.key === "Enter") doCreate(); err.textContent = ""; };
+  outer.append(el("div", {class:"rooms-head"}, el("h1", {}, "Rooms"),
+    el("span", {class:"statline"}, rooms.length + (rooms.length === 1 ? " crew" : " crews")),
+    el("div", {class:"create"}, name, create), err));
+  if (!rooms.length) {
+    outer.append(el("p", {class:"muted"}, "No crews yet. Name one above to set up a workspace and brief."));
+    render(outer); $crumbs.textContent = ""; return;
+  }
+  const table = el("table", {class:"rooms"});
+  table.append(el("thead", {}, el("tr", {}, el("th", {}, "crew"), el("th", {}, "state"), el("th", {}, "service"),
+    el("th", {}, "wakes"), el("th", {class:"ws"}, "workspace"), el("th", {}, ""))));
+  const body = el("tbody");
+  for (const item of rooms) {
+    const crew = typeof item === "string" ? item : item.name || item.id || "";
+    if (!crew) continue;
+    const service = item.service?.status || item.health?.status || item.service_status || "unknown";
+    const lifecycle = item.lifecycle || "unknown";
+    const folder = item.workspace?.path || item.repo || "";
+    const used = Number(item.used ?? item.budget?.used ?? 0), limit = Number(item.limit ?? item.room_wakes ?? item.budget?.limit ?? 0);
+    const pct = limit ? Math.min(100, 100 * used / limit) : 0;
+    const dot = roomDot(crew);
+    const svcCls = service === "healthy" || ["ended", "complete", "unassigned"].includes(lifecycle) ? "" : service === "stopped" || service === "starting" ? "warn" : "bad";
+    const meter = el("span", {class:"m"}, el("i", {class: pct >= 85 ? "hot" : "", style:`width:${pct}%`}));
+    const acts = el("td", {class:"acts"});
+    const lifecycleActions = lifecycle === "paused" ? ["resume", "end"]
+      : lifecycle === "ended" || lifecycle === "complete" ? ["reopen"]
+      : lifecycle === "active" || lifecycle === "ready" ? ["pause", "end"] : [];
+    const serviceActions = service === "healthy" || service === "starting" || ["ended", "complete"].includes(lifecycle) ? []
+      : service === "stopped" ? ["start"] : ["recover"];
+    for (const action of [...serviceActions, ...lifecycleActions]) {
+      const button = el("button", {type:"button", class:"xbtn" + (action === "end" ? " danger" : "")}, action[0].toUpperCase() + action.slice(1));
+      button.onclick = async e => {
+        e.stopPropagation();
+        if (CONFIRM_ROOM[action] && !confirm(CONFIRM_ROOM[action])) return;
+        try { await roomAction(crew, action); } catch (err2) { alert(err2.message); }
+      };
+      acts.append(button);
+    }
+    const row = el("tr", {class:"click", tabindex:"0", title:"Open " + roomTitle(crew)},
+      el("td", {}, el("div", {class:"crewcell"}, el("span", {class:"sdot" + (dot ? " " + dot : "")}),
+        el("div", {}, el("div", {class:"t"}, roomTitle(crew)), el("div", {class:"n"}, crew)))),
+      el("td", {}, el("span", {class:"lc " + lifecycle}, lifecycle)),
+      el("td", {}, el("span", {class:"svcnote " + svcCls}, service)),
+      el("td", {}, el("span", {class:"wakes"}, meter, `${used}/${limit || "?"}`)),
+      el("td", {class:"ws", title:folder}, folder || "no workspace yet"),
+      acts);
+    row.onclick = () => openRoom(crew);
+    row.onkeydown = e => { if (e.key === "Enter" && e.target === row) openRoom(crew); };
+    body.append(row);
+  }
+  table.append(body);
+  outer.append(el("div", {class:"tablecard"}, table));
+  render(outer); $crumbs.textContent = ""; document.title = "Rooms · xo viewer";
+}
+function viewRoom(name) {
+  if (!/^[\w.-]{1,80}$/.test(name)) { render(el("p", {}, "Invalid crew name")); return; }
+  if (!roomTabs.includes(name)) { roomTabs.push(name); saveTabs(); drawNav(true); }
+  const host = document.getElementById("rooms-host");
+  let frame = roomFrame(name);
+  if (!frame) {
+    frame = el("iframe", {src:"/crew/" + encodeURIComponent(name) + "/chat", title:roomTitle(name), allow:"clipboard-write"});
+    frame.dataset.room = name;
+    host.append(frame);
+  }
+  for (const f of host.querySelectorAll("iframe")) f.classList.toggle("shown", f === frame);
+  document.body.classList.add("room-mode");
+  roomViewName = name;
+  $crumbs.textContent = roomTitle(name);
+  document.title = roomTitle(name) + " · xo viewer";
+}
+async function refresh(force = false) {
+  const hash = location.hash || "#/";
+  routeHash = hash;
+  const parts = hash.slice(2).split("/").filter(Boolean);
+  await refreshRoomsIndex();
+  if (!crewAvailable && (parts[0] === "rooms" || parts[0] === "crew")) { location.hash = "#/"; return; }
+  drawNav();
+  if (crewAvailable) await pollRoomNavigation();
+  if ((location.hash || "#/") !== hash) return;
+  // Nothing above the projects list, so no "back" from it.
+  document.getElementById("back").hidden = parts.length === 0;
+  try {
+    if (parts.length === 0) { roomViewName = null; eventState = null; await viewProjects(); }
+    else if (parts[0] === "rooms" && parts.length === 1) { eventState = null; await viewRooms(); }
+    else if (parts[0] === "crew" && parts.length === 2) { eventState = null; viewRoom(decodeURIComponent(parts[1])); }
+    else if (parts[0] === "p" && parts.length === 2) { eventState = null; await viewProject(parts[1]); }
+    else if (parts[0] === "p" && parts[2] === "t") {
+      // A turn page is rebuilt only on navigation: rebuilding a finished
+      // turn every tick would collapse whatever the reader expanded. Only
+      // the live-events tail of a pending turn polls.
+      const keep = eventState && eventState.key === parts[1] && eventState.id === Number(parts[3]);
+      if (keep && !force) await pollEvents();
+      else if (force || hash !== lastTurnHash) {
+        eventState = null;
+        await viewTurn(parts[1], Number(parts[3]));
+        lastTurnHash = hash;
+      }
+      else return;
+    }
+    else render(el("p", {}, "unknown page"));
+    $tick.textContent = "updated " + new Date().toLocaleTimeString();
+    beatOk();
+  } catch (e) {
+    // The server answered with an error (it remembers the exception and
+    // its traceback; the fix link hands those over) -- or it did not
+    // answer at all, in which case the link's POST fails the same way and
+    // says so. A fetch that never reached a server has no traceback to
+    // hand over; the note beside the link is honest about that.
+    $tick.replaceChildren("error: " + e.message,
+      fixControls(null, { server_error: true }, null));
+  }
+}
+
+// Theme toggle: no data-theme attribute means the browser's preference
+// rules; clicking "xo" forces the opposite of whatever is currently
+// showing and remembers it in this browser's localStorage ("xo-theme",
+// applied by the head script on the next load). Same per-browser,
+// read-only-on-disk stance as the archive list.
+document.getElementById("themer").onclick = () => {
+  const root = document.documentElement;
+  const forced = root.getAttribute("data-theme");
+  const effective = forced || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const next = effective === "dark" ? "light" : "dark";
+  root.setAttribute("data-theme", next);
+  try { localStorage.setItem("xo-theme", next); } catch (e) {}
+};
+
+// Poll heartbeat: the dot blips on every successful refresh; if none lands
+// for 6s (API down, script wedged, laptop resumed) it turns red. Click
+// reloads the page.
+const $beat = document.getElementById("beat");
+let lastBeat = Date.now();
+$beat.onclick = () => location.reload();
+function beatOk() {
+  lastBeat = Date.now();
+  $beat.classList.remove("dead", "blip");
+  void $beat.offsetWidth; // restart the blip animation
+  $beat.classList.add("blip");
+}
+setInterval(() => {
+  if (Date.now() - lastBeat > 6000) $beat.classList.add("dead");
+}, 1500);
+
+window.addEventListener("hashchange", () => { eventState = null; lastTurnHash = null; refresh(); });
+refresh();
+setInterval(refresh, POLL_MS);
+</script>
+</body>
+</html>

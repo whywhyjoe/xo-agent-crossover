@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+
+# One-off plans for a follow-up session (the viewer's fix link). Never committed.
+.scratch/
